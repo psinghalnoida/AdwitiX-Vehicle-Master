@@ -1,0 +1,150 @@
+# AdwitiX Vehicle Master — Automotive Technical & Salvage Intelligence Engine
+
+> **Comprehensive Automotive Master Data Management (MDM), AI Brochure Extractor, Variant Comparator, and Salvage Intelligence Platform.**
+
+Target GitHub Repository: `https://github.com/psinghalnoida/AdwitiX-Vehicle-Master`
+
+---
+
+## 🌟 Key Features
+
+1. **Automated Brochure & Price List AI Extractor (`/api/extract-specs`)**
+   - Ingests OEM brochure URLs, price sheet tables, or document text.
+   - Powered by Gemini Flash AI model (`@google/genai`) to parse technical specifications, gearbox/engine types, payload capacity, scrap weights, and airbag counts into clean JSON structures.
+
+2. **Master Table Viewer**
+   - High-density tabular display across all automotive categories (Passenger Cars, Two-Wheelers, Commercial Vehicles, Electric Vehicles).
+   - Real-time search, multi-column sorting, category filtering, column toggling, and CSV export.
+
+3. **Variant Comparator**
+   - Side-by-side technical comparison across selected trim variants.
+   - Displays powertrain specifications, dimensions, seating, airbag safety, battery/motor positions, typical scrap weights, and salvage component valuation.
+
+4. **3-Tier Relational Database Schema**
+   - Hierarchical visualization linking **OEMs (Manufacturers) ➔ Models ➔ Variants ➔ Technical & Salvage Specifications**.
+   - Displays normalized primary keys (`OEM_ID`, `Model_ID`, `Variant_ID`, `Spec_ID`).
+
+5. **Daily Differential Web Monitoring Algorithm**
+   - Efficient HTML content & ETag hashing algorithm that monitors OEM official portals daily.
+   - Executes full data extraction and database rebuilds **only when structural changes occur**, avoiding unnecessary API bandwidth consumption.
+
+6. **Commercial & Salvage Value Analytics**
+   - Calculates estimated vehicle scrap weight (kg), high-value salvage components (catalytic converters, ECUs, alloy wheels), and market demand ratings.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Motion Animation.
+- **Backend**: Node.js, Express.js (custom full-stack server), `@google/genai` (Gemini API SDK), `tsx`, `esbuild`.
+- **Database Architecture**: In-memory & JSON schema relational data model ready for PostgreSQL / Cloud SQL persistence.
+
+---
+
+## 🚀 Quick Start & Local Setup
+
+### 1. Prerequisites
+- Node.js 18+ or Bun
+- Git
+
+### 2. Installation
+
+Clone the repository and install dependencies:
+
+```bash
+git clone https://github.com/psinghalnoida/AdwitiX-Vehicle-Master.git
+cd AdwitiX-Vehicle-Master
+npm install
+```
+
+### 3. Environment Configuration
+
+Create a `.env` file in the project root:
+
+```env
+GEMINI_API_KEY=your_google_gemini_api_key_here
+PORT=3000
+```
+
+### 4. Running the Development Server
+
+Start the full-stack dev server (Express + Vite middleware):
+
+```bash
+npm run dev
+```
+
+The application will be accessible at `http://localhost:3000`.
+
+### 5. Production Build & Execution
+
+Build the client assets with Vite and bundle `server.ts` using `esbuild`:
+
+```bash
+npm run build
+npm start
+```
+
+---
+
+## 🐙 Pushing to GitHub (`psinghalnoida/AdwitiX-Vehicle-Master`)
+
+To push your local code changes to the GitHub repository:
+
+### Step 1: Configure Git Identity (if not already set)
+```bash
+git config user.name "Piyush Singhal"
+git config user.email "psinghalnoida@gmail.com"
+```
+
+### Step 2: Add Remote and Push
+```bash
+# Add the remote GitHub repository URL
+git remote add origin https://github.com/psinghalnoida/AdwitiX-Vehicle-Master.git
+
+# Rename default branch to main
+git branch -M main
+
+# Push code to GitHub (you will be prompted for your GitHub Personal Access Token)
+git push -u origin main
+```
+
+> **Note on Authentication**: GitHub requires a **Personal Access Token (PAT)** or SSH key when authenticating over HTTPS from the terminal. If prompted for a password, enter your GitHub Personal Access Token (generated from GitHub Settings ➔ Developer Settings ➔ Personal Access Tokens).
+
+---
+
+## 🐳 Docker / Cloud Run Deployment Instructions
+
+### Dockerfile
+```dockerfile
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+COPY . .
+RUN npm run build
+EXPOSE 3000
+ENV PORT=3000
+ENV NODE_ENV=production
+CMD ["npm", "start"]
+```
+
+### Deploying to Google Cloud Run
+```bash
+# Build & submit image to Artifact Registry
+gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/adwitix-vehicle-master
+
+# Deploy to Cloud Run
+gcloud run deploy adwitix-vehicle-master \
+  --image gcr.io/YOUR_PROJECT_ID/adwitix-vehicle-master \
+  --platform managed \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --set-env-vars GEMINI_API_KEY=your_gemini_api_key
+```
+
+---
+
+## 📄 License
+
+MIT License © 2026 AdwitiX Vehicle Master.
