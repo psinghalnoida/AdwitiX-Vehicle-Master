@@ -1,0 +1,6 @@
+{
+  "name": "ADWITIX Vehicle Master Database",
+  "description": "Canonical database platform for all passenger vehicles on sale in India, featuring 5 Master Tables (Manufacturers, Models, Variants, Specifications, Images) with deep search, variant comparison, verification tracking, and CSV/Markdown export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
