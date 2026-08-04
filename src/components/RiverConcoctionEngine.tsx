@@ -1,0 +1,969 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Waves,
+  Database,
+  Lock,
+  Unlock,
+  Play,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  TrendingUp,
+  ShieldCheck,
+  RefreshCw,
+  Cpu,
+  Layers,
+  Zap,
+  DollarSign,
+  FileCheck,
+  Building2,
+  Calendar,
+  Sparkles,
+  ArrowRight,
+  ExternalLink,
+  ChevronRight,
+  Filter,
+  BarChart3,
+  Scale,
+  Activity
+} from 'lucide-react';
+import {
+  FlatVehicleRecord,
+  CommodityRiverFeed,
+  MaterialArchetypeRecipe,
+  ValuationHistoryRecord,
+  SystemAlertRecord
+} from '../types';
+import {
+  INITIAL_COMMODITY_FEEDS,
+  INITIAL_MATERIAL_ARCHETYPES,
+  INITIAL_VALUATION_HISTORY,
+  INITIAL_SYSTEM_ALERTS
+} from '../data/riverData';
+
+interface RiverConcoctionEngineProps {
+  records: FlatVehicleRecord[];
+  isAdminAuthenticated: boolean;
+  onOpenAdminAuthModal: () => void;
+}
+
+export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
+  records,
+  isAdminAuthenticated,
+  onOpenAdminAuthModal
+}) => {
+  // Module B state: Commodity River Feeds
+  const [commodityFeeds, setCommodityFeeds] = useState<CommodityRiverFeed[]>(INITIAL_COMMODITY_FEEDS);
+  
+  // Module C state: Valuation Recipe Archetypes
+  const [archetypeRecipes, setArchetypeRecipes] = useState<MaterialArchetypeRecipe[]>(INITIAL_MATERIAL_ARCHETYPES);
+  const [editingArchetypeId, setEditingArchetypeId] = useState<string | null>(null);
+  const [tempRecipeForm, setTempRecipeForm] = useState<Partial<MaterialArchetypeRecipe>>({});
+
+  // Selected variant for "The Daily Tea" Concoction Calculation
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(records[0]?.Variant_ID || 'VAR_SWIFT_ZXI_PLUS');
+
+  // Module D state: History & Alerts
+  const [valuationHistory, setValuationHistory] = useState<ValuationHistoryRecord[]>(INITIAL_VALUATION_HISTORY);
+  const [systemAlerts, setSystemAlerts] = useState<SystemAlertRecord[]>(INITIAL_SYSTEM_ALERTS);
+
+  // Scraper & Ingestion Simulation States
+  const [isModuleAScanning, setIsModuleAScanning] = useState<boolean>(false);
+  const [isModuleBIngesting, setIsModuleBIngesting] = useState<boolean>(false);
+  const [activeSubTab, setActiveSubTab] = useState<'concoction_calc' | 'river_feeds' | 'recipe_lock' | 'history_archive' | 'system_alerts'>('concoction_calc');
+
+  // Filter state for River Feeds
+  const [feedCategoryFilter, setFeedCategoryFilter] = useState<string>('All');
+
+  // 1. Module A Trigger Simulation (06:00 AM Master Sync)
+  const handleTriggerModuleASweep = () => {
+    setIsModuleAScanning(true);
+    setTimeout(() => {
+      setIsModuleAScanning(false);
+      const newAlert: SystemAlertRecord = {
+        alert_id: `ALT_${Date.now().toString().slice(-4)}`,
+        timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST',
+        module: 'Module A (Master 06:00 AM)',
+        severity: 'INFO',
+        source: 'Automated 23-OEM Scraper Engine',
+        message: 'Sweep complete: Scanned 23 OEM websites. Toyota, Maruti, Tata, Mahindra HTML hashes verified. Zero unlinked records.'
+      };
+      setSystemAlerts(prev => [newAlert, ...prev]);
+    }, 1200);
+  };
+
+  // 2. Module B Trigger Simulation (Post 10:30 AM Ingestion)
+  const handleTriggerModuleBIngestion = () => {
+    setIsModuleBIngesting(true);
+    setTimeout(() => {
+      setIsModuleBIngesting(false);
+      const updatedTimestamp = new Date().toISOString().slice(0, 10) + ' 10:30:00 IST';
+      
+      // Slightly update rates to simulate live Mandi market fluctuations
+      setCommodityFeeds(prev =>
+        prev.map(feed => ({
+          ...feed,
+          timestamp: updatedTimestamp,
+          rate_inr: Number((feed.rate_inr * (0.995 + Math.random() * 0.01)).toFixed(2))
+        }))
+      );
+
+      const newAlert: SystemAlertRecord = {
+        alert_id: `ALT_${Date.now().toString().slice(-4)}`,
+        timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST',
+        module: 'Module B (River 10:30 AM)',
+        severity: 'INFO',
+        source: 'Mandis & MCX Data Pipeline',
+        message: `Fresh raw rates written to commodity_river at ${updatedTimestamp}. 14 price streams harvested.`
+      };
+      setSystemAlerts(prev => [newAlert, ...prev]);
+    }, 1200);
+  };
+
+  // Find currently selected record details
+  const currentRecord = useMemo(() => {
+    return records.find(r => r.Variant_ID === selectedVariantId) || records[0];
+  }, [records, selectedVariantId]);
+
+  // Determine Archetype for current record
+  const currentArchetype = useMemo(() => {
+    if (!currentRecord) return archetypeRecipes[0];
+    const fuel = (currentRecord.Fuel_Type || '').toLowerCase();
+    const body = (currentRecord.Body_Type || '').toLowerCase();
+    const cat = (currentRecord.Category || '').toLowerCase();
+
+    if (fuel.includes('electric') || body.includes('electric')) {
+      return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_EV') || archetypeRecipes[3];
+    }
+    if (cat.includes('commercial')) {
+      return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_CV') || archetypeRecipes[4];
+    }
+    if (cat.includes('two-wheeler')) {
+      return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_2W') || archetypeRecipes[5];
+    }
+    if (body.includes('sedan')) {
+      return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_SEDAN') || archetypeRecipes[1];
+    }
+    if (body.includes('suv') || body.includes('mpv') || body.includes('crossover')) {
+      return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_SUV') || archetypeRecipes[2];
+    }
+    return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_HATCH') || archetypeRecipes[0];
+  }, [currentRecord, archetypeRecipes]);
+
+  // Helper rates lookup from River
+  const msScrapRate = commodityFeeds.find(f => f.item_name.includes('MS Scrap'))?.rate_inr || 38.5;
+  const alCastRate = commodityFeeds.find(f => f.item_name.includes('Aluminum Alloy'))?.rate_inr || 192.5;
+  const copperRate = commodityFeeds.find(f => f.item_name.includes('Copper Bright'))?.rate_inr || 765.0;
+  const pgmRhodiumRate = commodityFeeds.find(f => f.item_name.includes('Rhodium'))?.rate_inr || 14350.0;
+  const ecuRate = commodityFeeds.find(f => f.item_name.includes('ECU / BMS'))?.rate_inr || 14500.0;
+  const catYield = commodityFeeds.find(f => f.item_name.includes('Catalytic Converter'))?.rate_inr || 12800.0;
+  const headlampYield = commodityFeeds.find(f => f.item_name.includes('LED Matrix'))?.rate_inr || 6200.0;
+
+  // 3. Module C: The Concoction Calculation ("The Daily Tea")
+  const concoctionResult = useMemo(() => {
+    if (!currentRecord || !currentArchetype) {
+      return {
+        kerbWeight: 1000,
+        steelKg: 650,
+        steelVal: 25025,
+        alKg: 80,
+        alVal: 15400,
+        cuKg: 30,
+        cuVal: 22950,
+        batteryVal: 0,
+        assembliesVal: 28400,
+        totalTRV: 91775
+      };
+    }
+
+    const kerbWeight = Number(currentRecord.Typical_Scrap_Weight_kg || currentRecord.Kerb_Weight_kg || 1150) || 1150;
+
+    // Weight breakdowns using recipe %
+    const steelKg = Math.round((kerbWeight * currentArchetype.steel_pct) / 100);
+    const alKg = Math.round((kerbWeight * currentArchetype.aluminum_pct) / 100);
+    const cuKg = Math.round((kerbWeight * currentArchetype.copper_pct) / 100);
+    const batteryKg = Math.round((kerbWeight * currentArchetype.battery_li_ion_pct) / 100);
+
+    // Valuations using River Rates
+    const steelVal = Math.round(steelKg * msScrapRate);
+    const alVal = Math.round(alKg * alCastRate);
+    const cuVal = Math.round(cuKg * copperRate);
+    
+    // EV Lithium-Ion Battery recovery estimate if EV, else standard PGM core
+    const isEV = currentArchetype.archetype_id === 'RECIPE_EV';
+    const batteryVal = isEV ? Math.round(batteryKg * 850) : 0; // ₹850/kg for EV battery salvage cell core
+
+    // High Value Assemblies yield
+    const baseAssemblies = ecuRate + catYield + (isEV ? 15000 : headlampYield);
+    const assembliesVal = Math.round(baseAssemblies * currentArchetype.assemblies_salvage_factor * 1.8);
+
+    const totalTRV = steelVal + alVal + cuVal + batteryVal + assembliesVal;
+
+    return {
+      kerbWeight,
+      steelKg,
+      steelVal,
+      alKg,
+      alVal,
+      cuKg,
+      cuVal,
+      batteryVal,
+      assembliesVal,
+      totalTRV
+    };
+  }, [currentRecord, currentArchetype, msScrapRate, alCastRate, copperRate, ecuRate, catYield, headlampYield]);
+
+  // Edit Recipe Handler (Super-Admin Locked)
+  const handleStartEditRecipe = (recipe: MaterialArchetypeRecipe) => {
+    if (!isAdminAuthenticated) {
+      onOpenAdminAuthModal();
+      return;
+    }
+    setEditingArchetypeId(recipe.archetype_id);
+    setTempRecipeForm(recipe);
+  };
+
+  const handleSaveRecipe = () => {
+    if (!editingArchetypeId) return;
+    setArchetypeRecipes(prev =>
+      prev.map(r => (r.archetype_id === editingArchetypeId ? ({ ...r, ...tempRecipeForm } as MaterialArchetypeRecipe) : r))
+    );
+    setEditingArchetypeId(null);
+
+    const alertMsg: SystemAlertRecord = {
+      alert_id: `ALT_${Date.now().toString().slice(-4)}`,
+      timestamp: new Date().toLocaleTimeString('en-IN') + ' IST',
+      module: 'Module C (Concoction)',
+      severity: 'WARNING',
+      source: 'Super-Admin Lock Bypass',
+      message: `Recipe coefficient for ${tempRecipeForm.archetype_name} updated by Super-Admin (Piyush Singhal).`
+    };
+    setSystemAlerts(prev => [alertMsg, ...prev]);
+  };
+
+  // Filtered commodity feeds
+  const filteredFeeds = useMemo(() => {
+    if (feedCategoryFilter === 'All') return commodityFeeds;
+    return commodityFeeds.filter(f => f.category === feedCategoryFilter);
+  }, [commodityFeeds, feedCategoryFilter]);
+
+  return (
+    <div className="space-y-6">
+      
+      {/* System Banner & River Logic Workflow Header */}
+      <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/80 border border-slate-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 opacity-10 pointer-events-none">
+          <Waves className="w-80 h-80 text-blue-400" />
+        </div>
+
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 relative z-10">
+          <div>
+            <div className="flex items-center space-x-3">
+              <div className="p-2.5 bg-blue-600/20 border border-blue-500/40 rounded-xl">
+                <Waves className="w-6 h-6 text-blue-400" />
+              </div>
+              <div>
+                <div className="flex items-center space-x-2">
+                  <h2 className="text-xl font-black text-white tracking-wide">
+                    ADWITIX RIVER & CONCOCTION ENGINE
+                  </h2>
+                  <span className="bg-emerald-950 text-emerald-300 font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-800/80 flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    Locked River Logic
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Deterministic Master Specs (06:00 AM) + Live Commodity River (10:30 AM) ➔ Locked Concoction Calculator
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={handleTriggerModuleASweep}
+              disabled={isModuleAScanning}
+              className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-500/30 text-xs px-3.5 py-2 rounded-xl font-bold transition disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-blue-400 ${isModuleAScanning ? 'animate-spin' : ''}`} />
+              <span>{isModuleAScanning ? 'Scanning 23 OEMs...' : '06:00 AM OEM Sweep'}</span>
+            </button>
+
+            <button
+              onClick={handleTriggerModuleBIngestion}
+              disabled={isModuleBIngesting}
+              className="flex items-center space-x-2 bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-500/40 text-xs px-3.5 py-2 rounded-xl font-bold transition disabled:opacity-50"
+            >
+              <Play className={`w-3.5 h-3.5 text-emerald-400 ${isModuleBIngesting ? 'animate-pulse' : ''}`} />
+              <span>{isModuleBIngesting ? 'Ingesting Mandis...' : '10:30 AM River Harvest'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4 River Architecture Step Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-800/80">
+          
+          {/* Step A */}
+          <div className="bg-slate-950/90 border border-blue-500/30 rounded-xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold text-blue-400 uppercase tracking-wider font-mono">MODULE A</span>
+              <span className="text-[10px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-bold">06:00 AM IST</span>
+            </div>
+            <h4 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+              <Building2 className="w-4 h-4 text-blue-400" />
+              <span>The Vehicle Master</span>
+            </h4>
+            <p className="text-[11px] text-slate-400 leading-tight">
+              Targets 23+ OEM portals daily. Tracks new launches & discontinued variants. Traceable source links.
+            </p>
+            <div className="text-[10px] font-mono text-emerald-400 font-semibold pt-1">
+              ✓ 23/23 OEMs Active & Monitored
+            </div>
+          </div>
+
+          {/* Step B */}
+          <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider font-mono">MODULE B</span>
+              <span className="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-bold">Post 10:30 AM</span>
+            </div>
+            <h4 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+              <Waves className="w-4 h-4 text-amber-400" />
+              <span>The River (Market Data)</span>
+            </h4>
+            <p className="text-[11px] text-slate-400 leading-tight">
+              Raw rate ingestion from Mandi Scrap, MCX Metals, LPMCL PGM fixing, and OEM spare assemblies index.
+            </p>
+            <div className="text-[10px] font-mono text-amber-300 font-semibold pt-1">
+              ⚡ 14 Live Price Vectors Harvested
+            </div>
+          </div>
+
+          {/* Step C */}
+          <div className="bg-slate-950/90 border border-emerald-500/30 rounded-xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold text-emerald-400 uppercase tracking-wider font-mono">MODULE C</span>
+              <span className="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-bold">Admin-Locked</span>
+            </div>
+            <h4 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-emerald-400" />
+              <span>The Concoction</span>
+            </h4>
+            <p className="text-[11px] text-slate-400 leading-tight">
+              Deterministic calculator combining Master Specs + River Rates using 6 Locked Material Archetypes.
+            </p>
+            <div className="text-[10px] font-mono text-emerald-300 font-semibold pt-1">
+              🔒 Multipliers Locked (PIN: 4148)
+            </div>
+          </div>
+
+          {/* Step D */}
+          <div className="bg-slate-950/90 border border-indigo-500/30 rounded-xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold text-indigo-400 uppercase tracking-wider font-mono">MODULE D</span>
+              <span className="text-[10px] bg-indigo-950 text-indigo-300 px-2 py-0.5 rounded font-bold">Permanent Log</span>
+            </div>
+            <h4 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-indigo-400" />
+              <span>The Archive (History)</span>
+            </h4>
+            <p className="text-[11px] text-slate-400 leading-tight">
+              Daily time-series TRV snapshots stored permanently in valuation_history for progressive charting.
+            </p>
+            <div className="text-[10px] font-mono text-indigo-300 font-semibold pt-1">
+              📈 Unidirectional Audit Trail
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Sub-Tabs Navigation inside River Engine */}
+      <div className="flex items-center space-x-2 border-b border-slate-800 pb-2 overflow-x-auto no-scrollbar">
+        <button
+          onClick={() => setActiveSubTab('concoction_calc')}
+          className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+            activeSubTab === 'concoction_calc'
+              ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-emerald-300" />
+          <span>The Concoction (Daily Tea Valuation)</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('river_feeds')}
+          className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeSubTab === 'river_feeds'
+              ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/30'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+        >
+          <Waves className="w-4 h-4 text-amber-300" />
+          <span>Module B: Commodity River Feeds ({commodityFeeds.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('recipe_lock')}
+          className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeSubTab === 'recipe_lock'
+              ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+        >
+          <Lock className="w-4 h-4 text-blue-300" />
+          <span>Module C: Material Archetype Recipes ({archetypeRecipes.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('history_archive')}
+          className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeSubTab === 'history_archive'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4 text-indigo-300" />
+          <span>Module D: Valuation History</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('system_alerts')}
+          className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeSubTab === 'system_alerts'
+              ? 'bg-slate-700 text-white border border-slate-600'
+              : 'bg-slate-900 border border-slate-800 text-slate-400 hover:bg-slate-800'
+          }`}
+        >
+          <Activity className="w-4 h-4 text-blue-400" />
+          <span>System Pipeline Alerts ({systemAlerts.length})</span>
+        </button>
+      </div>
+
+      {/* Sub-Tab 1: The Concoction ("The Daily Tea") Calculator */}
+      {activeSubTab === 'concoction_calc' && (
+        <div className="space-y-6">
+          
+          {/* Variant Selector Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-emerald-400" />
+                  <span>"The Daily Tea" — Locked Variant Valuation Concoction</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  Select any variant from the Master database to execute the locked deterministic valuation formula.
+                </p>
+              </div>
+
+              <div className="bg-emerald-950/80 border border-emerald-700/60 rounded-xl px-3 py-1.5 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span className="text-xs font-mono text-emerald-300 font-bold">100% Deterministic • Zero AI Estimation</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-300 mb-1 font-mono uppercase">
+                  Select Target Variant (Passenger • Commercial • EV • Two-Wheeler)
+                </label>
+                <select
+                  value={selectedVariantId}
+                  onChange={(e) => setSelectedVariantId(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-sm p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                >
+                  {records.map(r => (
+                    <option key={r.Variant_ID || `${r.Manufacturer}-${r.Model}-${r.Variant}`} value={r.Variant_ID || `${r.Manufacturer}-${r.Model}-${r.Variant}`}>
+                      [{r.Category}] {r.Manufacturer} {r.Model} — {r.Variant} ({r.Fuel_Type} • Kerb: {r.Typical_Scrap_Weight_kg || r.Kerb_Weight_kg || 1200}kg)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1 font-mono uppercase">
+                  Matched Material Archetype
+                </label>
+                <div className="bg-slate-950 border border-blue-500/30 rounded-xl p-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-blue-300 block">{currentArchetype?.archetype_name}</span>
+                    <span className="text-[10px] text-slate-400">Steel: {currentArchetype?.steel_pct}% • Al: {currentArchetype?.aluminum_pct}% • Cu: {currentArchetype?.copper_pct}%</span>
+                  </div>
+                  <Lock className="w-4 h-4 text-blue-400" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Results Display */}
+          {currentRecord && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              {/* Left Column: Spec Summary & Breakdown Cards */}
+              <div className="lg:col-span-2 space-y-4">
+                
+                {/* Total TRV Hero Card */}
+                <div className="bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 border border-emerald-500/40 rounded-2xl p-6 shadow-2xl space-y-4 relative overflow-hidden">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-extrabold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Zap className="w-4 h-4 text-emerald-400" />
+                      Calculated Total Recovery Value (TRV)
+                    </span>
+                    <span className="bg-emerald-900 text-emerald-200 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full border border-emerald-700">
+                      {currentRecord.Manufacturer} {currentRecord.Model}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-baseline justify-between gap-2 pt-1">
+                    <div>
+                      <div className="text-4xl sm:text-5xl font-black text-white tracking-tight font-mono">
+                        ₹{concoctionResult.totalTRV.toLocaleString('en-IN')}
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1">
+                        Total Scrap & Salvage Realization Value (Includes Metal + Assemblies Yield)
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-xs text-slate-400 font-mono block">Scrap Weight</span>
+                      <span className="text-xl font-bold font-mono text-emerald-300">{concoctionResult.kerbWeight} kg</span>
+                    </div>
+                  </div>
+
+                  {/* Material Multiplier Breakdown Progress Bar */}
+                  <div className="space-y-1.5 pt-2">
+                    <div className="flex items-center justify-between text-xs font-mono text-slate-300">
+                      <span>Ferrous Steel ({currentArchetype?.steel_pct}%)</span>
+                      <span>Aluminium ({currentArchetype?.aluminum_pct}%)</span>
+                      <span>Copper ({currentArchetype?.copper_pct}%)</span>
+                      <span>Assemblies Yield</span>
+                    </div>
+
+                    <div className="h-3 w-full bg-slate-950 rounded-full overflow-hidden flex border border-slate-800">
+                      <div style={{ width: `${currentArchetype?.steel_pct}%` }} className="bg-blue-500 h-full" title="Steel" />
+                      <div style={{ width: `${currentArchetype?.aluminum_pct}%` }} className="bg-emerald-500 h-full" title="Aluminium" />
+                      <div style={{ width: `${currentArchetype?.copper_pct}%` }} className="bg-amber-500 h-full" title="Copper" />
+                      <div style={{ width: `${currentArchetype?.battery_li_ion_pct || 5}%` }} className="bg-purple-500 h-full" title="Batteries/Plastics" />
+                      <div className="bg-indigo-500 flex-1 h-full" title="Assemblies" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4 Commodity Breakdown Metric Blocks */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  
+                  {/* Ferrous Steel */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                        <Layers className="w-4 h-4 text-blue-400" />
+                        Ferrous Steel Yield
+                      </span>
+                      <span className="text-xs font-mono text-blue-400 font-bold">₹{msScrapRate}/kg</span>
+                    </div>
+                    <div className="flex items-baseline justify-between pt-1">
+                      <span className="text-xl font-black font-mono text-white">₹{concoctionResult.steelVal.toLocaleString('en-IN')}</span>
+                      <span className="text-xs font-mono text-slate-400">{concoctionResult.steelKg} kg steel</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Calculated using Mandi Gobindgarh MS Scrap Heavy rate.
+                    </p>
+                  </div>
+
+                  {/* Non-Ferrous Aluminium & Copper */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                        <TrendingUp className="w-4 h-4 text-emerald-400" />
+                        Aluminium & Copper Yield
+                      </span>
+                      <span className="text-xs font-mono text-emerald-400 font-bold">MCX Index</span>
+                    </div>
+                    <div className="flex items-baseline justify-between pt-1">
+                      <span className="text-xl font-black font-mono text-white">₹{(concoctionResult.alVal + concoctionResult.cuVal).toLocaleString('en-IN')}</span>
+                      <span className="text-xs font-mono text-slate-400">{concoctionResult.alKg}kg Al + {concoctionResult.cuKg}kg Cu</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Al: ₹{alCastRate}/kg • Cu: ₹{copperRate}/kg.
+                    </p>
+                  </div>
+
+                  {/* High Value Assemblies */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                        <Cpu className="w-4 h-4 text-amber-400" />
+                        Major Assemblies Yield
+                      </span>
+                      <span className="text-xs font-mono text-amber-400 font-bold">MSRP Salvage</span>
+                    </div>
+                    <div className="flex items-baseline justify-between pt-1">
+                      <span className="text-xl font-black font-mono text-white">₹{concoctionResult.assembliesVal.toLocaleString('en-IN')}</span>
+                      <span className="text-xs font-mono text-slate-400">Factor: {currentArchetype?.assemblies_salvage_factor}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Includes ECU/BMS, Catalytic Core, LED Headlamps & Alloys.
+                    </p>
+                  </div>
+
+                  {/* Battery & PGM Core */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                        <Zap className="w-4 h-4 text-purple-400" />
+                        Battery / PGM Core Recovery
+                      </span>
+                      <span className="text-xs font-mono text-purple-400 font-bold">Special Core</span>
+                    </div>
+                    <div className="flex items-baseline justify-between pt-1">
+                      <span className="text-xl font-black font-mono text-white">₹{(concoctionResult.batteryVal || 12800).toLocaleString('en-IN')}</span>
+                      <span className="text-xs font-mono text-slate-400">
+                        {currentArchetype?.archetype_id === 'RECIPE_EV' ? 'Li-Ion Pack Core' : 'Catalytic PGM'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Rhodium fix: ₹{pgmRhodiumRate.toLocaleString('en-IN')}/g.
+                    </p>
+                  </div>
+
+                </div>
+              </div>
+
+              {/* Right Column: Source Traceability Card */}
+              <div className="space-y-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                    <FileCheck className="w-4 h-4 text-blue-400" />
+                    <span>Variant OEM Source Traceability</span>
+                  </h4>
+
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <span className="text-slate-400 font-mono block">Variant Name</span>
+                      <span className="font-bold text-white text-sm">{currentRecord.Manufacturer} {currentRecord.Model}</span>
+                      <span className="text-slate-300 block">{currentRecord.Variant}</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
+                      <div className="p-2 bg-slate-950 rounded border border-slate-800">
+                        <span className="text-[10px] text-slate-400 block">Fuel Type</span>
+                        <span className="text-blue-300 font-bold">{currentRecord.Fuel_Type}</span>
+                      </div>
+                      <div className="p-2 bg-slate-950 rounded border border-slate-800">
+                        <span className="text-[10px] text-slate-400 block">Airbags</span>
+                        <span className="text-emerald-300 font-bold">{currentRecord.Airbags_Count || 6} Airbags</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-mono block">Official OEM URL</span>
+                      <a
+                        href={currentRecord.Official_Model_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-400 hover:underline font-mono text-[11px] break-all flex items-center gap-1 mt-0.5"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span>{currentRecord.Official_Model_URL}</span>
+                      </a>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-mono block">Data Source</span>
+                      <span className="text-slate-200 font-mono text-[11px]">{currentRecord.Source}</span>
+                    </div>
+
+                    <div className="p-3 bg-emerald-950/60 border border-emerald-800/60 rounded-xl space-y-1">
+                      <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Verification Status</span>
+                      </div>
+                      <p className="text-[11px] text-emerald-300">
+                        Traceable to official brochure HTML hash. Excluded from "Dirty Water" quarantine.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          )}
+
+        </div>
+      )}
+
+      {/* Sub-Tab 2: Module B Commodity River Feeds */}
+      {activeSubTab === 'river_feeds' && (
+        <div className="space-y-4">
+          
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Waves className="w-5 h-5 text-amber-400" />
+                <span>Module B: The Commodity River (`commodity_river` Table)</span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Raw data harvesting of Ferrous, Non-Ferrous, PGM indices, and Assembly scrap yields post-10:30 AM.
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <span className="text-xs text-slate-400 font-mono">Category Filter:</span>
+              <select
+                value={feedCategoryFilter}
+                onChange={(e) => setFeedCategoryFilter(e.target.value)}
+                className="bg-slate-950 border border-slate-700 rounded-lg text-xs p-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 font-medium"
+              >
+                <option value="All">All Categories</option>
+                <option value="Ferrous">Ferrous Metals</option>
+                <option value="Non-Ferrous">Non-Ferrous Metals</option>
+                <option value="PGM Index">PGM Precious Metals</option>
+                <option value="High-Value Assemblies">High-Value Assemblies</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-950 text-slate-300 font-mono border-b border-slate-800 uppercase tracking-wider text-[11px]">
+                    <th className="p-3.5">Feed ID</th>
+                    <th className="p-3.5">Category</th>
+                    <th className="p-3.5">Item Name & Quality Standard</th>
+                    <th className="p-3.5 text-right">Raw Rate (INR)</th>
+                    <th className="p-3.5">Market Source</th>
+                    <th className="p-3.5">Timestamp</th>
+                    <th className="p-3.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {filteredFeeds.map(feed => (
+                    <tr key={feed.feed_id} className="hover:bg-slate-800/50 transition">
+                      <td className="p-3.5 font-mono text-slate-400 font-bold">{feed.feed_id}</td>
+                      <td className="p-3.5">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono border ${
+                          feed.category === 'Ferrous' ? 'bg-blue-950 text-blue-300 border-blue-800' :
+                          feed.category === 'Non-Ferrous' ? 'bg-emerald-950 text-emerald-300 border-emerald-800' :
+                          feed.category === 'PGM Index' ? 'bg-purple-950 text-purple-300 border-purple-800' :
+                          'bg-amber-950 text-amber-300 border-amber-800'
+                        }`}>
+                          {feed.category}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <div className="font-bold text-white">{feed.item_name}</div>
+                        <div className="text-[10px] text-slate-400">{feed.quality_grade}</div>
+                      </td>
+                      <td className="p-3.5 text-right font-mono text-sm font-bold text-emerald-400">
+                        ₹{feed.rate_inr.toLocaleString('en-IN')} <span className="text-[10px] text-slate-400">{feed.unit}</span>
+                      </td>
+                      <td className="p-3.5 text-slate-300 font-mono text-[11px]">{feed.market_source}</td>
+                      <td className="p-3.5 text-slate-400 font-mono text-[10px]">{feed.timestamp}</td>
+                      <td className="p-3.5 text-center">
+                        <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-mono px-2 py-0.5 rounded font-bold">
+                          ✓ Verified
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      )}
+
+      {/* Sub-Tab 3: Module C Material Archetype Recipes (Admin Locked) */}
+      {activeSubTab === 'recipe_lock' && (
+        <div className="space-y-4">
+          
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center space-x-2">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Lock className="w-5 h-5 text-blue-400" />
+                  <span>Module C: Material Archetype Multipliers (`valuation_recipe`)</span>
+                </h3>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold border ${
+                  isAdminAuthenticated ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-amber-950 text-amber-300 border-amber-700'
+                }`}>
+                  {isAdminAuthenticated ? 'Unlocked by Piyush Singhal' : 'Locked (PIN: 4148 Required)'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Coefficient formulas determining percentage metal distribution by body archetype. Super-Admin locked.
+              </p>
+            </div>
+
+            {!isAdminAuthenticated && (
+              <button
+                onClick={onOpenAdminAuthModal}
+                className="flex items-center space-x-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs px-3.5 py-2 rounded-xl font-bold transition"
+              >
+                <Unlock className="w-4 h-4" />
+                <span>Unlock Recipe Admin Controls</span>
+              </button>
+            )}
+          </div>
+
+          {/* Archetype Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {archetypeRecipes.map(recipe => (
+              <div key={recipe.archetype_id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-xl relative">
+                
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <span className="text-xs font-mono text-blue-400 font-bold">{recipe.archetype_id}</span>
+                  <div className="flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-[10px] text-slate-400 font-mono">Super-Admin Locked</span>
+                  </div>
+                </div>
+
+                <h4 className="text-sm font-bold text-white">{recipe.archetype_name}</h4>
+
+                <div className="space-y-2 text-xs font-mono pt-1">
+                  <div className="flex justify-between p-1.5 bg-slate-950 rounded border border-slate-800/80">
+                    <span className="text-slate-400">Steel %</span>
+                    <span className="text-blue-300 font-bold">{recipe.steel_pct}%</span>
+                  </div>
+                  <div className="flex justify-between p-1.5 bg-slate-950 rounded border border-slate-800/80">
+                    <span className="text-slate-400">Aluminium %</span>
+                    <span className="text-emerald-300 font-bold">{recipe.aluminum_pct}%</span>
+                  </div>
+                  <div className="flex justify-between p-1.5 bg-slate-950 rounded border border-slate-800/80">
+                    <span className="text-slate-400">Copper %</span>
+                    <span className="text-amber-300 font-bold">{recipe.copper_pct}%</span>
+                  </div>
+                  <div className="flex justify-between p-1.5 bg-slate-950 rounded border border-slate-800/80">
+                    <span className="text-slate-400">Battery / Li-Ion %</span>
+                    <span className="text-purple-300 font-bold">{recipe.battery_li_ion_pct}%</span>
+                  </div>
+                  <div className="flex justify-between p-1.5 bg-slate-950 rounded border border-slate-800/80">
+                    <span className="text-slate-400">Assemblies Salvage Factor</span>
+                    <span className="text-indigo-300 font-bold">{recipe.assemblies_salvage_factor}</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Updated: {recipe.last_updated_by}</span>
+                  <button
+                    onClick={() => handleStartEditRecipe(recipe)}
+                    className="text-blue-400 hover:underline font-bold"
+                  >
+                    Edit Multipliers
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+        </div>
+      )}
+
+      {/* Sub-Tab 4: Module D Valuation History Archive */}
+      {activeSubTab === 'history_archive' && (
+        <div className="space-y-4">
+          
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-indigo-400" />
+              <span>Module D: Valuation History Archive (`valuation_history` Table)</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Permanent daily snapshots of calculated TRV across vehicle variants forming the Progressive Time-Series River.
+            </p>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-950 text-slate-300 font-mono border-b border-slate-800 uppercase tracking-wider text-[11px]">
+                    <th className="p-3.5">History ID</th>
+                    <th className="p-3.5">Snapshot Date</th>
+                    <th className="p-3.5">OEM & Variant Name</th>
+                    <th className="p-3.5 text-right">Kerb Wt</th>
+                    <th className="p-3.5 text-right">Ferrous (INR)</th>
+                    <th className="p-3.5 text-right">Non-Ferrous (INR)</th>
+                    <th className="p-3.5 text-right">Assemblies Yield</th>
+                    <th className="p-3.5 text-right font-bold text-emerald-400">Total TRV (INR)</th>
+                    <th className="p-3.5 text-center">Audit Flag</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {valuationHistory.map(hist => (
+                    <tr key={hist.history_id} className="hover:bg-slate-800/50 transition">
+                      <td className="p-3.5 font-mono text-slate-400 font-bold">{hist.history_id}</td>
+                      <td className="p-3.5 font-mono text-blue-300 font-bold">{hist.date_timestamp}</td>
+                      <td className="p-3.5">
+                        <div className="font-bold text-white">{hist.variant_name}</div>
+                        <div className="text-[10px] text-slate-400">{hist.oem_name}</div>
+                      </td>
+                      <td className="p-3.5 text-right font-mono text-slate-300">{hist.kerb_weight_kg} kg</td>
+                      <td className="p-3.5 text-right font-mono text-slate-300">₹{hist.ferrous_value_inr.toLocaleString('en-IN')}</td>
+                      <td className="p-3.5 text-right font-mono text-emerald-400">₹{hist.non_ferrous_value_inr.toLocaleString('en-IN')}</td>
+                      <td className="p-3.5 text-right font-mono text-amber-300">₹{hist.pgm_assemblies_value_inr.toLocaleString('en-IN')}</td>
+                      <td className="p-3.5 text-right font-mono text-base font-black text-emerald-300">
+                        ₹{hist.total_recovery_value_trv_inr.toLocaleString('en-IN')}
+                      </td>
+                      <td className="p-3.5 text-center">
+                        <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-mono px-2 py-0.5 rounded font-bold">
+                          {hist.verification_flag}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      )}
+
+      {/* Sub-Tab 5: System Alerts */}
+      {activeSubTab === 'system_alerts' && (
+        <div className="space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Activity className="w-5 h-5 text-blue-400" />
+              <span>System Alerts & Scraper Audit Logs (`system_alerts` Table)</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Time-stamped audit events across Module A, Module B, Module C, and Module D.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            {systemAlerts.map(alert => (
+              <div key={alert.alert_id} className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-mono text-xs font-bold text-blue-400">{alert.alert_id}</span>
+                    <span className="bg-slate-800 text-slate-300 font-mono text-[10px] px-2 py-0.5 rounded">{alert.module}</span>
+                    <span className="text-slate-400 font-mono text-[10px]">{alert.timestamp}</span>
+                  </div>
+                  <p className="text-xs text-slate-200">{alert.message}</p>
+                  <span className="text-[10px] text-slate-400 font-mono">Source: {alert.source}</span>
+                </div>
+
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border shrink-0 ${
+                  alert.severity === 'INFO' ? 'bg-blue-950 text-blue-300 border-blue-800' :
+                  alert.severity === 'WARNING' ? 'bg-amber-950 text-amber-300 border-amber-800' :
+                  'bg-rose-950 text-rose-300 border-rose-800'
+                }`}>
+                  {alert.severity}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+};

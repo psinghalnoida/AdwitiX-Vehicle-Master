@@ -24,6 +24,7 @@ import { RelationalSchema } from './components/RelationalSchema';
 import { VariantComparator } from './components/VariantComparator';
 import { DeliverablesManager } from './components/DeliverablesManager';
 import { ResearchEngine } from './components/ResearchEngine';
+import { RiverConcoctionEngine } from './components/RiverConcoctionEngine';
 import { AddRecordModal } from './components/AddRecordModal';
 import { DetailModal } from './components/DetailModal';
 import { AdminAuthModal } from './components/AdminAuthModal';
@@ -218,6 +219,15 @@ export default function App() {
             onRemoveFromComp={handleRemoveFromComp}
             onClearAll={handleClearAllComp}
             onSelectVariant={handleSelectVariantForComparison}
+          />
+        )}
+
+        {/* Tab: The River & Concoction Pipeline Engine */}
+        {activeTab === 'river_concoction' && (
+          <RiverConcoctionEngine
+            records={allFlatRecords}
+            isAdminAuthenticated={isAdminAuthenticated}
+            onOpenAdminAuthModal={() => setIsAdminModalOpen(true)}
           />
         )}
 

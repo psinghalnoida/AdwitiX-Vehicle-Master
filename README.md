@@ -31,6 +31,21 @@ Target GitHub Repository: `https://github.com/psinghalnoida/AdwitiX-Vehicle-Mast
 6. **Commercial & Salvage Value Analytics**
    - Calculates estimated vehicle scrap weight (kg), high-value salvage components (catalytic converters, ECUs, alloy wheels), and market demand ratings.
 
+7. **ADWITIX River & Concoction Architecture ("The River Workflow")**
+   - **Module A (The Vehicle Master - 06:00 AM Sync)**: Monitors 23+ OEM websites for vehicle specifications, launches, and discontinued model freezes.
+   - **Module B (The River - 10:30 AM Market Ingestion)**: Ingests raw market prices from Mandi scrap portals (MS Scrap, HMS, Cast Iron), MCX Metals (Aluminium, Copper), PGM fixing (Platinum, Palladium, Rhodium), and OEM spare assemblies index into `commodity_river`.
+   - **Module C (The Concoction - Admin-Locked Calculator)**: Deterministic valuation engine applying Super-Admin locked coefficients (`valuation_recipe`) across Hatchback, Sedan, SUV, EV, Commercial, and 2W archetypes (`Valuation = Weight × Archetype_Multiplier × Daily_Rate`).
+   - **Module D (The Archive - Permanent Log)**: Writes daily snapshots into `valuation_history` to produce unidirectional progressive time-series charts.
+   - **System Alerts & Quarantines (`system_alerts`)**: Prevents "dirty water" from entering the river by flagging unverified data sources.
+
+8. **REST API Data Collection & External Pipeline Integration (`/api/v1/*`)**
+   - **GET `/api/v1/export/master-data`**: Collects complete vehicle specifications in JSON or downloadable CSV format (`format=json` or `format=csv`).
+   - **GET `/api/v1/export/river-feed`**: Collects daily commodity scrap rates, mandi indexes, and PGM metal prices.
+   - **GET `/api/v1/export/valuation-history`**: Collects progressive time-series salvage and scrap valuation logs.
+   - **POST `/api/v1/concoction/calculate`**: Real-time deterministic calculation engine for downstream microservices (Claim Engine, RecoV Engine, Analytics Engine).
+   - **GET `/api/v1/schema/ddl`**: Downloads SQL database DDL initialization scripts for PostgreSQL, MySQL, and Cloud SQL.
+   - **GET `/api/v1/docs`**: OpenAPI 3.0 specification catalog documenting all data integration routes.
+
 ---
 
 ## 🛠️ Tech Stack

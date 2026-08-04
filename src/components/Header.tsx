@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, ShieldCheck, Download, Search, Sparkles, Layers, GitFork, Scale, FileText, PlusCircle, BrainCircuit, Lock, Unlock, UserCheck } from 'lucide-react';
+import { Database, ShieldCheck, Download, Search, Sparkles, Layers, GitFork, Scale, FileText, PlusCircle, BrainCircuit, Lock, Unlock, UserCheck, Waves } from 'lucide-react';
 import { ActiveTab } from '../types';
 
 interface HeaderProps {
@@ -183,6 +183,22 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Scale className="w-4 h-4" />
             <span>Variant Comparator</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('river_concoction')}
+            className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === 'river_concoction'
+                ? 'bg-gradient-to-r from-amber-600 to-emerald-600 text-white shadow-md shadow-amber-600/30'
+                : 'bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-900/60 hover:text-white'
+            }`}
+            id="tab-river-concoction"
+          >
+            <Waves className="w-4 h-4 text-emerald-400 animate-pulse" />
+            <span>The River & Concoction Engine</span>
+            <span className="bg-emerald-400 text-slate-950 text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full font-mono">
+              Live
+            </span>
           </button>
 
           <button

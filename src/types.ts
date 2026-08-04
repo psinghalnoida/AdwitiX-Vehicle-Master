@@ -129,5 +129,55 @@ export interface DailyScheduleConfig {
   obsoleteModelsFrozen: number;
 }
 
-export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'deliverables' | 'analytics' | 'research_engine';
+export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'deliverables' | 'analytics' | 'research_engine';
+
+export interface CommodityRiverFeed {
+  feed_id: string;
+  timestamp: string;
+  category: 'Ferrous' | 'Non-Ferrous' | 'PGM Index' | 'High-Value Assemblies';
+  item_name: string;
+  unit: '₹/kg' | '₹/gram' | '₹/unit';
+  rate_inr: number;
+  market_source: string;
+  quality_grade: string;
+  verification_status: 'Verified' | 'Verification Pending';
+}
+
+export interface MaterialArchetypeRecipe {
+  archetype_id: string;
+  archetype_name: string;
+  body_types_covered: string[];
+  steel_pct: number;
+  aluminum_pct: number;
+  copper_pct: number;
+  battery_li_ion_pct: number;
+  plastics_rubber_pct: number;
+  glass_other_pct: number;
+  assemblies_salvage_factor: number; // e.g., 0.35 (35% of MSRP)
+  last_updated_by: string;
+  is_locked: boolean;
+}
+
+export interface ValuationHistoryRecord {
+  history_id: string;
+  date_timestamp: string;
+  variant_id: string;
+  variant_name: string;
+  oem_name: string;
+  kerb_weight_kg: number;
+  ferrous_value_inr: number;
+  non_ferrous_value_inr: number;
+  pgm_assemblies_value_inr: number;
+  total_recovery_value_trv_inr: number;
+  verification_flag: 'Clean Water (100% Verified)' | 'Dirty Water (Verification Pending)';
+}
+
+export interface SystemAlertRecord {
+  alert_id: string;
+  timestamp: string;
+  module: 'Module A (Master 06:00 AM)' | 'Module B (River 10:30 AM)' | 'Module C (Concoction)' | 'Module D (Archive)';
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  source: string;
+  message: string;
+}
 
