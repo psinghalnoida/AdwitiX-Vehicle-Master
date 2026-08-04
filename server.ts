@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -543,10 +544,40 @@ Conduct automated research and return:
     });
   });
 
-  // 5. Database Schema & SQL DDL Export Endpoint
+  // 5. Database Schema & SQL DDL Export Endpoints
+  app.get('/api/v1/schema/mysql-ddl', (req, res) => {
+    try {
+      const mysqlDdlPath = path.join(process.cwd(), 'schema_mysql.sql');
+      if (fs.existsSync(mysqlDdlPath)) {
+        const content = fs.readFileSync(mysqlDdlPath, 'utf8');
+        res.setHeader('Content-Type', 'text/plain');
+        res.setHeader('Content-Disposition', 'attachment; filename="adwitix_mysql_schema.sql"');
+        return res.send(content);
+      }
+    } catch (e) {
+      console.error('Error reading MySQL schema file:', e);
+    }
+    return res.status(500).json({ error: 'MySQL schema DDL file not found' });
+  });
+
   app.get('/api/v1/schema/ddl', (req, res) => {
+    const { dialect } = req.query;
+    if (dialect === 'mysql') {
+      try {
+        const mysqlDdlPath = path.join(process.cwd(), 'schema_mysql.sql');
+        if (fs.existsSync(mysqlDdlPath)) {
+          const content = fs.readFileSync(mysqlDdlPath, 'utf8');
+          res.setHeader('Content-Type', 'text/plain');
+          res.setHeader('Content-Disposition', 'attachment; filename="adwitix_mysql_schema.sql"');
+          return res.send(content);
+        }
+      } catch (e) {
+        console.error('Error reading MySQL schema file:', e);
+      }
+    }
+
     const ddlScript = `-- ADWITIX Canonical Vehicle Intelligence SQL DDL
--- Platform: PostgreSQL / Cloud SQL / MySQL / Snowflake
+-- Platform: PostgreSQL / Cloud SQL / Generic ANSI SQL
 -- Created: August 2026
 
 CREATE TABLE IF NOT EXISTS vehicle_manufacturers (
@@ -663,9 +694,14 @@ CREATE TABLE IF NOT EXISTS valuation_history (
           }
         },
         {
+          path: '/api/v1/schema/mysql-ddl',
+          method: 'GET',
+          description: 'Generates production-grade MySQL 8.0+ InnoDB database schema DDL script with seed data and views.'
+        },
+        {
           path: '/api/v1/schema/ddl',
           method: 'GET',
-          description: 'Generates SQL DDL script for database setup and synchronization.'
+          description: 'Generates SQL DDL script for database setup and synchronization. Query param: dialect=mysql for MySQL.'
         }
       ]
     });

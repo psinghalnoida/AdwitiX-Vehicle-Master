@@ -43,7 +43,8 @@ Target GitHub Repository: `https://github.com/psinghalnoida/AdwitiX-Vehicle-Mast
    - **GET `/api/v1/export/river-feed`**: Collects daily commodity scrap rates, mandi indexes, and PGM metal prices.
    - **GET `/api/v1/export/valuation-history`**: Collects progressive time-series salvage and scrap valuation logs.
    - **POST `/api/v1/concoction/calculate`**: Real-time deterministic calculation engine for downstream microservices (Claim Engine, RecoV Engine, Analytics Engine).
-   - **GET `/api/v1/schema/ddl`**: Downloads SQL database DDL initialization scripts for PostgreSQL, MySQL, and Cloud SQL.
+   - **GET `/api/v1/schema/mysql-ddl`**: Serves the standalone production MySQL 8.0+ / InnoDB database schema DDL script with seed data and analytics views (`schema_mysql.sql`).
+   - **GET `/api/v1/schema/ddl`**: Downloads SQL database DDL initialization scripts (`?dialect=mysql` supported).
    - **GET `/api/v1/docs`**: OpenAPI 3.0 specification catalog documenting all data integration routes.
 
 ---

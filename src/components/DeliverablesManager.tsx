@@ -25,57 +25,123 @@ export const DeliverablesManager: React.FC<DeliverablesManagerProps> = ({
   const summaryContent = generateResearchSummaryMD(manufacturers.length, modelsCount, records.length);
   const checkedContent = generateManufacturersCheckedMD(manufacturers);
 
-  // Generate SQL DDL Schema
-  const sqlContent = `-- ADWITIX Vehicle Master Database SQL DDL & Schema Export
--- Date: August 3, 2026
+  // Generate MySQL 8.0+ / InnoDB Database DDL Schema
+  const sqlContent = `-- =============================================================================
+-- ADWITIX Vehicle Intelligence Platform - Canonical MySQL Database Schema
+-- Dialect: MySQL 8.0+ / MariaDB 10.5+ / Cloud SQL for MySQL / Amazon RDS
+-- Engine: InnoDB | Character Set: utf8mb4 | Collation: utf8mb4_unicode_ci
+-- Created: August 2026
+-- =============================================================================
 
-CREATE TABLE IF NOT EXISTS Manufacturer (
-  Manufacturer_ID VARCHAR(16) PRIMARY KEY,
-  Manufacturer_Name VARCHAR(64) NOT NULL,
-  Website VARCHAR(255) NOT NULL,
-  Country VARCHAR(64) NOT NULL
-);
+CREATE DATABASE IF NOT EXISTS \`adwitix_vehicle_db\` 
+  DEFAULT CHARACTER SET utf8mb4 
+  DEFAULT COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS Model (
-  Model_ID VARCHAR(16) PRIMARY KEY,
-  Manufacturer_ID VARCHAR(16) REFERENCES Manufacturer(Manufacturer_ID),
-  Model_Name VARCHAR(64) NOT NULL,
-  Launch_Date DATE NOT NULL,
-  Discontinued_Date VARCHAR(16) DEFAULT 'N/A',
-  Body_Type VARCHAR(32) NOT NULL,
-  Official_Model_URL VARCHAR(255) NOT NULL
-);
+USE \`adwitix_vehicle_db\`;
 
-CREATE TABLE IF NOT EXISTS Variant (
-  Variant_ID VARCHAR(16) PRIMARY KEY,
-  Model_ID VARCHAR(16) REFERENCES Model(Model_ID),
-  Variant_Name VARCHAR(64) NOT NULL,
-  Fuel VARCHAR(32) NOT NULL,
-  Transmission VARCHAR(32) NOT NULL,
-  Drive VARCHAR(16) NOT NULL,
-  Seats INT NOT NULL,
-  Engine VARCHAR(32),
-  Battery VARCHAR(32),
-  Status VARCHAR(32) DEFAULT 'Current',
-  Source VARCHAR(255)
-);
+-- 1. OEM Manufacturer Master Table
+CREATE TABLE IF NOT EXISTS \`vehicle_manufacturers\` (
+  \`manufacturer_id\` VARCHAR(32) NOT NULL,
+  \`manufacturer_name\` VARCHAR(128) NOT NULL,
+  \`website\` VARCHAR(255) NOT NULL,
+  \`country\` VARCHAR(64) NOT NULL DEFAULT 'India',
+  \`category\` VARCHAR(64) NOT NULL,
+  \`oem_status\` VARCHAR(64) NOT NULL DEFAULT 'Active Operational',
+  \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`manufacturer_id\`),
+  KEY \`idx_oem_name\` (\`manufacturer_name\`),
+  KEY \`idx_oem_category\` (\`category\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS Specifications (
-  Variant_ID VARCHAR(16) PRIMARY KEY REFERENCES Variant(Variant_ID),
-  Power_PS DECIMAL(6,2),
-  Torque_Nm DECIMAL(6,2),
-  Fuel_Tank_L VARCHAR(32),
-  Kerb_Weight_kg INT,
-  Ground_Clearance_mm INT,
-  Tyres VARCHAR(64)
-);
+-- 2. Vehicle Model Table
+CREATE TABLE IF NOT EXISTS \`vehicle_models\` (
+  \`model_id\` VARCHAR(32) NOT NULL,
+  \`manufacturer_id\` VARCHAR(32) NOT NULL,
+  \`model_name\` VARCHAR(128) NOT NULL,
+  \`category\` VARCHAR(64) NOT NULL,
+  \`body_type\` VARCHAR(64) NOT NULL,
+  \`launch_date\` DATE DEFAULT NULL,
+  \`discontinued_date\` VARCHAR(32) DEFAULT 'N/A',
+  \`official_model_url\` VARCHAR(255) NOT NULL,
+  \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`model_id\`),
+  KEY \`idx_model_oem\` (\`manufacturer_id\`),
+  KEY \`idx_model_name\` (\`model_name\`),
+  CONSTRAINT \`fk_models_manufacturer\` FOREIGN KEY (\`manufacturer_id\`) 
+    REFERENCES \`vehicle_manufacturers\` (\`manufacturer_id\`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS Images (
-  Image_ID VARCHAR(16) PRIMARY KEY,
-  Variant_ID VARCHAR(16) REFERENCES Variant(Variant_ID),
-  Image_Type VARCHAR(32) NOT NULL,
-  Image_URL TEXT NOT NULL
-);
+-- 3. Vehicle Variant Table
+CREATE TABLE IF NOT EXISTS \`vehicle_variants\` (
+  \`variant_id\` VARCHAR(32) NOT NULL,
+  \`model_id\` VARCHAR(32) NOT NULL,
+  \`variant_name\` VARCHAR(128) NOT NULL,
+  \`fuel_type\` VARCHAR(32) NOT NULL,
+  \`transmission\` VARCHAR(32) NOT NULL,
+  \`drive_type\` VARCHAR(32) NOT NULL DEFAULT 'FWD',
+  \`seating_capacity\` INT NOT NULL DEFAULT 5,
+  \`engine_cc\` VARCHAR(32) DEFAULT NULL,
+  \`battery_capacity_kwh\` VARCHAR(32) DEFAULT NULL,
+  \`status\` VARCHAR(32) NOT NULL DEFAULT 'Current',
+  \`source\` VARCHAR(255) DEFAULT NULL,
+  \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`variant_id\`),
+  KEY \`idx_variant_model\` (\`model_id\`),
+  KEY \`idx_variant_fuel\` (\`fuel_type\`),
+  CONSTRAINT \`fk_variants_model\` FOREIGN KEY (\`model_id\`) 
+    REFERENCES \`vehicle_models\` (\`model_id\`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 4. Vehicle Specifications & Salvage Table
+CREATE TABLE IF NOT EXISTS \`vehicle_specifications\` (
+  \`spec_id\` BIGINT UNSIGNED AUTO_INCREMENT NOT NULL,
+  \`variant_id\` VARCHAR(32) NOT NULL,
+  \`power_ps\` VARCHAR(32) DEFAULT NULL,
+  \`torque_nm\` VARCHAR(32) DEFAULT NULL,
+  \`ground_clearance_mm\` VARCHAR(32) DEFAULT NULL,
+  \`payload_capacity_kg\` VARCHAR(32) DEFAULT NULL,
+  \`typical_scrap_weight_kg\` INT NOT NULL DEFAULT 1000,
+  \`major_assemblies\` TEXT DEFAULT NULL,
+  \`high_value_parts\` TEXT DEFAULT NULL,
+  \`known_salvage_demand\` VARCHAR(64) DEFAULT 'Medium',
+  PRIMARY KEY (\`spec_id\`),
+  UNIQUE KEY \`uk_spec_variant\` (\`variant_id\`),
+  CONSTRAINT \`fk_specs_variant\` FOREIGN KEY (\`variant_id\`) 
+    REFERENCES \`vehicle_variants\` (\`variant_id\`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Commodity River Market Ingestion Table
+CREATE TABLE IF NOT EXISTS \`commodity_river\` (
+  \`feed_id\` VARCHAR(32) NOT NULL,
+  \`timestamp\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  \`category\` VARCHAR(64) NOT NULL,
+  \`item_name\` VARCHAR(128) NOT NULL,
+  \`unit\` VARCHAR(32) NOT NULL DEFAULT '₹/kg',
+  \`rate_inr\` DECIMAL(12,2) NOT NULL,
+  \`market_source\` VARCHAR(255) NOT NULL,
+  \`quality_grade\` VARCHAR(128) DEFAULT NULL,
+  \`verification_status\` VARCHAR(32) NOT NULL DEFAULT 'Verified',
+  PRIMARY KEY (\`feed_id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. Valuation History Ledger Table
+CREATE TABLE IF NOT EXISTS \`valuation_history\` (
+  \`history_id\` VARCHAR(32) NOT NULL,
+  \`date_timestamp\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  \`variant_id\` VARCHAR(32) NOT NULL,
+  \`kerb_weight_kg\` INT NOT NULL,
+  \`ferrous_value_inr\` DECIMAL(12,2) NOT NULL,
+  \`non_ferrous_value_inr\` DECIMAL(12,2) NOT NULL,
+  \`pgm_assemblies_value_inr\` DECIMAL(12,2) NOT NULL,
+  \`total_recovery_value_trv_inr\` DECIMAL(12,2) NOT NULL,
+  \`verification_flag\` VARCHAR(64) NOT NULL DEFAULT 'Clean Water (100% Verified)',
+  PRIMARY KEY (\`history_id\`),
+  KEY \`idx_history_variant\` (\`variant_id\`),
+  CONSTRAINT \`fk_history_variant\` FOREIGN KEY (\`variant_id\`) 
+    REFERENCES \`vehicle_variants\` (\`variant_id\`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
   const apiIntegrationDoc = `# ADWITIX REST API Data Pipeline & Downstream Integration Specification
