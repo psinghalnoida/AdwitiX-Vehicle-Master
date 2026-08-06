@@ -44,8 +44,8 @@ export async function query<T extends RowDataPacket | Record<string, unknown>>(
     throw new Error('Database pool is not initialized.');
   }
 
-  const [rows] = await pool.query<T[]>(sql, params);
-  return rows;
+  const [rows] = await pool.query(sql, params);
+  return rows as T[];
 }
 
 export async function closeDatabase() {
