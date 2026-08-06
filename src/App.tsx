@@ -25,6 +25,7 @@ import { VariantComparator } from './components/VariantComparator';
 import { DeliverablesManager } from './components/DeliverablesManager';
 import { ResearchEngine } from './components/ResearchEngine';
 import { RiverConcoctionEngine } from './components/RiverConcoctionEngine';
+import { PublicValuationQuery } from './components/PublicValuationQuery';
 import { AddRecordModal } from './components/AddRecordModal';
 import { DetailModal } from './components/DetailModal';
 import { AdminAuthModal } from './components/AdminAuthModal';
@@ -229,6 +230,11 @@ export default function App() {
             isAdminAuthenticated={isAdminAuthenticated}
             onOpenAdminAuthModal={() => setIsAdminModalOpen(true)}
           />
+        )}
+
+        {/* Tab: Public Valuation Query & Official Certificate Generator */}
+        {activeTab === 'public_query' && (
+          <PublicValuationQuery records={allFlatRecords} />
         )}
 
         {/* Tab 4: Deliverables & Export Manager */}

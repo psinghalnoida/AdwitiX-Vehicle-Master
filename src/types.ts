@@ -129,7 +129,7 @@ export interface DailyScheduleConfig {
   obsoleteModelsFrozen: number;
 }
 
-export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'deliverables' | 'analytics' | 'research_engine';
+export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine';
 
 export interface CommodityRiverFeed {
   feed_id: string;
