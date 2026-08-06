@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Waves,
   Database,
@@ -74,6 +74,33 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
 
   // Filter state for River Feeds
   const [feedCategoryFilter, setFeedCategoryFilter] = useState<string>('All');
+
+  // Load Live Commodity Feeds & Valuation History from Backend API
+  useEffect(() => {
+    let isMounted = true;
+    const fetchRiverData = async () => {
+      try {
+        const [feedsRes, histRes] = await Promise.all([
+          fetch('/api/v1/export/river-feed').then(r => r.ok ? r.json() : null),
+          fetch('/api/v1/export/valuation-history').then(r => r.ok ? r.json() : null),
+        ]);
+
+        if (isMounted) {
+          if (feedsRes?.feeds && feedsRes.feeds.length > 0) {
+            setCommodityFeeds(feedsRes.feeds);
+          }
+          if (histRes?.history && histRes.history.length > 0) {
+            setValuationHistory(histRes.history);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load live river/valuation data:', err);
+      }
+    };
+
+    fetchRiverData();
+    return () => { isMounted = false; };
+  }, []);
 
   // 1. Module A Trigger Simulation (06:00 AM Master Sync)
   const handleTriggerModuleASweep = () => {

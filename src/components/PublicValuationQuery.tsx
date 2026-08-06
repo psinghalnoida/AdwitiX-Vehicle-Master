@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   Calculator, 
   Search, 
@@ -61,8 +61,24 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [isCertificateOpen, setIsCertificateOpen] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [liveRiverFeeds, setLiveRiverFeeds] = useState(INITIAL_COMMODITY_FEEDS);
 
   const certRefElement = useRef<HTMLDivElement>(null);
+
+  // Load Live Commodity River Feeds from Backend
+  useEffect(() => {
+    let isMounted = true;
+    fetch('/api/v1/export/river-feed')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (isMounted && data?.feeds && data.feeds.length > 0) {
+          setLiveRiverFeeds(data.feeds);
+        }
+      })
+      .catch(err => console.error('Failed to load live river rates for valuation query:', err));
+
+    return () => { isMounted = false; };
+  }, []);
 
   // Available unique OEMs, Models, and Variants from DB
   const oemList = useMemo(() => {
@@ -140,9 +156,9 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     }
 
     // 2. Fetch Live River Rates
-    const ferrousRate = INITIAL_COMMODITY_FEEDS.find(f => f.feed_id === 'RIVER_001')?.rate_inr || 38.50;
-    const aluRate = INITIAL_COMMODITY_FEEDS.find(f => f.feed_id === 'RIVER_004')?.rate_inr || 192.50;
-    const pgmRate = INITIAL_COMMODITY_FEEDS.find(f => f.feed_id === 'RIVER_008')?.rate_inr || 3450.00;
+    const ferrousRate = liveRiverFeeds.find(f => f.feed_id === 'RIVER_001' || f.feed_id === 'RIV_FER_01' || f.category === 'Ferrous')?.rate_inr || 38.50;
+    const aluRate = liveRiverFeeds.find(f => f.feed_id === 'RIVER_004' || f.feed_id === 'RIV_NON_01' || f.category === 'Non-Ferrous')?.rate_inr || 192.50;
+    const pgmRate = liveRiverFeeds.find(f => f.feed_id === 'RIVER_008' || f.feed_id === 'RIV_PGM_01' || f.category === 'PGM Index')?.rate_inr || 3450.00;
 
     // 3. Compute Metal Weights
     const totalWeight = vehicleDetails.weightKg * vehicleCondition;
@@ -192,7 +208,32 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
         hour12: true
       }) + ' IST'
     };
-  }, [vehicleDetails, vehicleCondition, catalystStatus]);
+  }, [vehicleDetails, vehicleCondition, catalystStatus, liveRiverFeeds]);
+
+  const handleOpenCertificateModal = () => {
+    setIsCertificateOpen(true);
+    // Sync certificate live to backend valuation history
+    try {
+      fetch('/api/v1/export/valuation-history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          history_id: valuationResult.certRef,
+          variant_id: selectedVariantId,
+          variant_name: `${vehicleDetails.make} ${vehicleDetails.model} ${vehicleDetails.variant}`,
+          oem_name: vehicleDetails.make,
+          kerb_weight_kg: valuationResult.totalWeight,
+          ferrous_value_inr: valuationResult.ferrousVal,
+          non_ferrous_value_inr: valuationResult.nonFerrousVal,
+          pgm_assemblies_value_inr: valuationResult.pgmVal,
+          total_recovery_value_trv_inr: valuationResult.totalValuation,
+          verification_flag: 'Clean Water (100% Verified Live API Certificate)'
+        })
+      }).catch(e => console.error('Failed to register valuation history live:', e));
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -618,7 +659,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
             {/* Certificate Action Button */}
             <div className="pt-2 border-t border-slate-800 space-y-3">
               <button
-                onClick={() => setIsCertificateOpen(true)}
+                onClick={handleOpenCertificateModal}
                 className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-blue-600/30 transition border border-blue-400/30 text-xs sm:text-sm"
               >
                 <Award className="w-4 h-4 text-blue-200" />

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Manufacturer,
   VehicleModel,
@@ -38,6 +38,7 @@ export default function App() {
   const [images, setImages] = useState<VehicleImage[]>(INITIAL_IMAGES);
 
   const [customFlatRecords, setCustomFlatRecords] = useState<FlatVehicleRecord[]>([]);
+  const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('master_tables');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -52,6 +53,34 @@ export default function App() {
 
   const [initialFuelFilter, setInitialFuelFilter] = useState<string>('All');
   const [initialBodyFilter, setInitialBodyFilter] = useState<string>('All');
+
+  // Load Live Data from Backend REST APIs on Mount
+  useEffect(() => {
+    let isMounted = true;
+    const fetchLiveData = async () => {
+      try {
+        const [mfgRes, modRes, varRes, specRes] = await Promise.all([
+          fetch('/api/v1/manufacturers').then(r => r.ok ? r.json() : null),
+          fetch('/api/v1/models').then(r => r.ok ? r.json() : null),
+          fetch('/api/v1/variants').then(r => r.ok ? r.json() : null),
+          fetch('/api/v1/specifications').then(r => r.ok ? r.json() : null),
+        ]);
+
+        if (isMounted) {
+          if (mfgRes?.data && mfgRes.data.length > 0) setManufacturers(mfgRes.data);
+          if (modRes?.data && modRes.data.length > 0) setModels(modRes.data);
+          if (varRes?.data && varRes.data.length > 0) setVariants(varRes.data);
+          if (specRes?.data && specRes.data.length > 0) setSpecifications(specRes.data);
+          setIsLiveConnected(true);
+        }
+      } catch (err) {
+        console.error('Failed to load live backend data:', err);
+      }
+    };
+
+    fetchLiveData();
+    return () => { isMounted = false; };
+  }, []);
 
   const handleAuthenticateAdmin = (mpin: string): boolean => {
     if (mpin === '4148') {
@@ -79,11 +108,22 @@ export default function App() {
     return [...defaultRecords, ...customFlatRecords];
   }, [manufacturers, models, variants, specifications, customFlatRecords]);
 
-  // Handle adding a record from modal
-  const handleAddRecord = (newRecord: FlatVehicleRecord) => {
+  // Handle adding a record from modal (posts live to backend)
+  const handleAddRecord = async (newRecord: FlatVehicleRecord) => {
     setCustomFlatRecords(prev => [newRecord, ...prev]);
 
-    // Also update raw tables for relational completeness
+    // Send to live server API
+    try {
+      await fetch('/api/v1/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newRecord)
+      });
+    } catch (e) {
+      console.error('Failed to post record live to backend API:', e);
+    }
+
+    // Also update raw local tables for relational completeness
     const mfg = manufacturers.find(m => m.Manufacturer_Name === newRecord.Manufacturer);
     const mfgId = mfg ? mfg.Manufacturer_ID : 'MFG001';
 

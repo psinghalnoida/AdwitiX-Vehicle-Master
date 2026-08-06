@@ -83,7 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="text-slate-600">|</span>
             <div className="flex items-center space-x-1 text-emerald-400 font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>100% Verified</span>
+              <span>Live API Connected</span>
             </div>
           </div>
 
