@@ -3,10 +3,12 @@ import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
+import 'dotenv/config';
+import { closeDatabase, initDatabase, query } from './db';
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
 
   app.use(express.json({ limit: '10mb' }));
 
@@ -23,13 +25,52 @@ async function startServer() {
     });
   }
 
+  function toCsv(rows: Record<string, unknown>[], defaultHeaders: string[] = []) {
+    if (!rows.length) {
+      return defaultHeaders.join(',');
+    }
+
+    const headers = Object.keys(rows[0]);
+    const csvRows = rows.map((row) =>
+      headers
+        .map((header) => {
+          const value = row[header] ?? '';
+          return `"${String(value).replace(/"/g, '""')}"`;
+        })
+        .join(','),
+    );
+
+    return `${headers.join(',')}\n${csvRows.join('\n')}`;
+  }
+
+  async function getLatestRateByCategory(category: string, itemNameIncludes?: string) {
+    const rows = await query<{ rate_inr: number }>(
+      `SELECT rate_inr FROM commodity_river WHERE category = ? ${itemNameIncludes ? 'AND item_name LIKE ?' : ''} ORDER BY timestamp DESC LIMIT 1`,
+      itemNameIncludes ? [category, `%${itemNameIncludes}%`] : [category],
+    );
+
+    return rows.length ? Number(rows[0].rate_inr) : null;
+  }
+
   // API Health Check
-  app.get('/api/health', (req, res) => {
-    res.json({
-      status: 'ok',
-      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
-      timestamp: new Date().toISOString(),
-    });
+  app.get('/api/health', async (req, res) => {
+    try {
+      await query('SELECT 1 AS healthy');
+      return res.json({
+        status: 'ok',
+        db: 'connected',
+        hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      return res.status(503).json({
+        status: 'degraded',
+        db: 'disconnected',
+        hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+        timestamp: new Date().toISOString(),
+        error: error?.message || 'Database unavailable',
+      });
+    }
   });
 
   // Automated Automotive Research API
@@ -248,300 +289,227 @@ Conduct automated research and return:
   // =========================================================================
 
   // 1. Export Vehicle Master Specification Data (JSON/CSV)
-  app.get('/api/v1/export/master-data', (req, res) => {
-    const { category, manufacturer, format = 'json' } = req.query;
+  app.get('/api/v1/export/master-data', async (req, res) => {
+    try {
+      const { category, manufacturer, format = 'json' } = req.query;
+      const whereParts: string[] = [];
+      const params: any[] = [];
 
-    // Base sample dataset (for illustration & standalone server routes)
-    const masterRecords = [
-      {
-        Manufacturer: 'Maruti Suzuki',
-        Model: 'Swift',
-        Variant: 'ZXi+ AMT',
-        Category: 'Passenger Vehicle',
-        Body_Type: 'Hatchback',
-        Fuel_Type: 'Petrol',
-        Engine_CC: '1197cc Z-Series',
-        Battery_Capacity_kWh: 'N/A',
-        Transmission: 'AMT',
-        Drive_Type: 'FWD',
-        Seating: 5,
-        Status: 'Current',
-        Official_Model_URL: 'https://www.marutisuzuki.com/swift',
-        Source: 'Maruti Suzuki India Official Spec Sheet',
-        Power_PS: '82 PS',
-        Torque_Nm: '112 Nm',
-        Ground_Clearance_mm: '163',
-        Typical_Scrap_Weight_kg: 920,
-        Major_Assemblies: 'Z12E Engine, 5-Speed AMT Unit, Front Subframe',
-        High_Value_Parts: 'Catalytic Converter, Smartplay Pro+ ECU, Alloy Wheels',
-        Known_Salvage_Demand: 'High (Doors, Front Bumper, Engine Sub-assemblies)'
-      },
-      {
-        Manufacturer: 'Tata Motors',
-        Model: 'Nexon EV',
-        Variant: 'Empowered+ 45 kWh',
-        Category: 'Passenger Vehicle',
-        Body_Type: 'SUV',
-        Fuel_Type: 'Electric',
-        Engine_CC: 'N/A',
-        Battery_Capacity_kWh: '45 kWh',
-        Transmission: 'Direct Drive',
-        Drive_Type: 'FWD',
-        Seating: 5,
-        Status: 'Current',
-        Official_Model_URL: 'https://ev.tatamotors.com/nexon',
-        Source: 'Tata Passenger Electric Mobility Spec Index',
-        Power_PS: '150 PS',
-        Torque_Nm: '215 Nm',
-        Ground_Clearance_mm: '190',
-        Typical_Scrap_Weight_kg: 1400,
-        Major_Assemblies: '45 kWh LFP Battery Pack, Permanent Magnet Synchronous Motor, Inverter',
-        High_Value_Parts: 'BMS Unit, High Voltage Junction Box, Central Infotainment Screen',
-        Known_Salvage_Demand: 'Very High (LFP Cells, Motors, Electronic Modules)'
-      },
-      {
-        Manufacturer: 'Mahindra',
-        Model: 'Thar Roxx',
-        Variant: 'AX7L Diesel 4x4 AT',
-        Category: 'Passenger Vehicle',
-        Body_Type: 'SUV',
-        Fuel_Type: 'Diesel',
-        Engine_CC: '2184cc mHawk',
-        Battery_Capacity_kWh: 'N/A',
-        Transmission: 'Automatic',
-        Drive_Type: '4WD',
-        Seating: 5,
-        Status: 'Current',
-        Official_Model_URL: 'https://auto.mahindra.com/thar-roxx',
-        Source: 'Mahindra Auto Official Technical Documentation',
-        Power_PS: '175 PS',
-        Torque_Nm: '370 Nm',
-        Ground_Clearance_mm: '219',
-        Typical_Scrap_Weight_kg: 1950,
-        Major_Assemblies: '2.2L mHawk Engine, 6-Speed AISIN AT, Transfer Case, Front/Rear Axles',
-        High_Value_Parts: 'DPF System, Transfer Case Assembly, Alloys, ADAS Radar Sensor',
-        Known_Salvage_Demand: 'High (Hardtop Panels, Axles, Transfer Case, Alloy Wheels)'
-      },
-      {
-        Manufacturer: 'Tata Motors Commercial',
-        Model: 'Ace EV 2.0',
-        Variant: 'Fleet Cargo Carrier',
-        Category: 'Commercial Vehicle',
-        Body_Type: 'SCV (Small Commercial)',
-        Fuel_Type: 'Electric',
-        Engine_CC: 'N/A',
-        Battery_Capacity_kWh: '21.3 kWh',
-        Transmission: 'Direct Drive',
-        Drive_Type: 'RWD',
-        Seating: 2,
-        Status: 'Current',
-        Official_Model_URL: 'https://commercialvehicles.tatamotors.com/ace-ev',
-        Source: 'Tata Motors Commercial Vehicles Index',
-        Power_PS: '36 PS',
-        Torque_Nm: '130 Nm',
-        Ground_Clearance_mm: '160',
-        Payload_Capacity_kg: '750 kg',
-        Typical_Scrap_Weight_kg: 1250,
-        Major_Assemblies: '21.3 kWh Battery Enclosure, Traction Motor, Rear Live Axle',
-        High_Value_Parts: 'High Voltage Inverter, Cargo Bed Frame, Steering Column',
-        Known_Salvage_Demand: 'Medium-High (Cargo Body, Rear Axle Assembly, Motor Drives)'
+      if (category && typeof category === 'string') {
+        whereParts.push('LOWER(mod.category) = LOWER(?)');
+        params.push(category);
       }
-    ];
 
-    let filtered = masterRecords;
+      if (manufacturer && typeof manufacturer === 'string') {
+        whereParts.push('LOWER(m.manufacturer_name) LIKE LOWER(?)');
+        params.push(`%${manufacturer}%`);
+      }
 
-    if (category && typeof category === 'string') {
-      filtered = filtered.filter(r => r.Category.toLowerCase() === category.toLowerCase());
+      const whereClause = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : '';
+
+      const rows = await query<Record<string, unknown>>(
+        `SELECT
+          m.manufacturer_name AS Manufacturer,
+          mod.model_name AS Model,
+          v.variant_name AS Variant,
+          mod.category AS Category,
+          mod.body_type AS Body_Type,
+          v.fuel_type AS Fuel_Type,
+          COALESCE(v.engine_cc, 'N/A') AS Engine_CC,
+          COALESCE(v.battery_capacity_kwh, 'N/A') AS Battery_Capacity_kWh,
+          v.transmission AS Transmission,
+          v.drive_type AS Drive_Type,
+          v.seating_capacity AS Seating,
+          v.status AS Status,
+          mod.official_model_url AS Official_Model_URL,
+          COALESCE(v.source, 'N/A') AS Source,
+          COALESCE(s.power_ps, 'N/A') AS Power_PS,
+          COALESCE(s.torque_nm, 'N/A') AS Torque_Nm,
+          COALESCE(s.ground_clearance_mm, 'N/A') AS Ground_Clearance_mm,
+          COALESCE(s.payload_capacity_kg, 'N/A') AS Payload_Capacity_kg,
+          s.typical_scrap_weight_kg AS Typical_Scrap_Weight_kg,
+          COALESCE(s.major_assemblies, 'N/A') AS Major_Assemblies,
+          COALESCE(s.high_value_parts, 'N/A') AS High_Value_Parts,
+          COALESCE(s.known_salvage_demand, 'N/A') AS Known_Salvage_Demand
+        FROM vehicle_variants v
+        JOIN vehicle_models mod ON v.model_id = mod.model_id
+        JOIN vehicle_manufacturers m ON mod.manufacturer_id = m.manufacturer_id
+        LEFT JOIN vehicle_specifications s ON v.variant_id = s.variant_id
+        ${whereClause}
+        ORDER BY m.manufacturer_name, mod.model_name, v.variant_name`,
+        params,
+      );
+
+      if (format === 'csv') {
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename="adwitix_vehicle_master.csv"');
+        const csv = toCsv(rows, [
+          'Manufacturer', 'Model', 'Variant', 'Category', 'Body_Type', 'Fuel_Type', 'Engine_CC', 'Battery_Capacity_kWh',
+          'Transmission', 'Drive_Type', 'Seating', 'Status', 'Official_Model_URL', 'Source', 'Power_PS', 'Torque_Nm',
+          'Ground_Clearance_mm', 'Payload_Capacity_kg', 'Typical_Scrap_Weight_kg', 'Major_Assemblies', 'High_Value_Parts', 'Known_Salvage_Demand',
+        ]);
+        return res.send(csv);
+      }
+
+      return res.json({
+        success: true,
+        totalRecords: rows.length,
+        extractedAt: new Date().toISOString(),
+        data: rows,
+      });
+    } catch (error: any) {
+      console.error('Master export failed:', error);
+      return res.status(500).json({ success: false, error: 'Failed to export master data from database.' });
     }
-
-    if (manufacturer && typeof manufacturer === 'string') {
-      filtered = filtered.filter(r => r.Manufacturer.toLowerCase().includes(manufacturer.toLowerCase()));
-    }
-
-    if (format === 'csv') {
-      const headers = Object.keys(filtered[0]).join(',');
-      const rows = filtered.map(r => 
-        Object.values(r).map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')
-      ).join('\n');
-      
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename="adwitix_vehicle_master.csv"');
-      return res.send(`${headers}\n${rows}`);
-    }
-
-    return res.json({
-      success: true,
-      totalRecords: filtered.length,
-      extractedAt: new Date().toISOString(),
-      data: filtered
-    });
   });
 
   // 2. Export Daily Commodity River Scrap & PGM Market Feeds
-  app.get('/api/v1/export/river-feed', (req, res) => {
-    const { category, format = 'json' } = req.query;
+  app.get('/api/v1/export/river-feed', async (req, res) => {
+    try {
+      const { category, format = 'json' } = req.query;
+      const whereClause = category && typeof category === 'string' ? 'WHERE LOWER(category) = LOWER(?)' : '';
+      const params = category && typeof category === 'string' ? [category] : [];
 
-    const riverFeeds = [
-      {
-        feed_id: 'RIV_FER_01',
-        timestamp: new Date().toISOString(),
-        category: 'Ferrous',
-        item_name: 'HMS 1/2 Melting Scrap (Delhi Mandi)',
-        unit: '₹/kg',
-        rate_inr: 38.50,
-        market_source: 'Mandi Scrap Index (North India)',
-        quality_grade: 'Heavy Melting Steel Grade 1',
-        verification_status: 'Verified'
-      },
-      {
-        feed_id: 'RIV_FER_02',
-        timestamp: new Date().toISOString(),
-        category: 'Ferrous',
-        item_name: 'Cast Iron Scrap (Mandigobindgarh)',
-        unit: '₹/kg',
-        rate_inr: 42.10,
-        market_source: 'Punjab Steel Mandi Index',
-        quality_grade: 'Automotive Engine Block Grade',
-        verification_status: 'Verified'
-      },
-      {
-        feed_id: 'RIV_NON_01',
-        timestamp: new Date().toISOString(),
-        category: 'Non-Ferrous',
-        item_name: 'MCX Aluminium Ingot Grade',
-        unit: '₹/kg',
-        rate_inr: 218.40,
-        market_source: 'Multi Commodity Exchange (MCX)',
-        quality_grade: 'Automotive Alloy Wheels Grade',
-        verification_status: 'Verified'
-      },
-      {
-        feed_id: 'RIV_PGM_01',
-        timestamp: new Date().toISOString(),
-        category: 'PGM Index',
-        item_name: 'Platinum / Palladium Catalyst Benchmark',
-        unit: '₹/gram',
-        rate_inr: 3450.00,
-        market_source: 'JM London Fixing & Precious Metals Index',
-        quality_grade: 'Catalytic Converter High Recovery Grade',
-        verification_status: 'Verified'
+      const rows = await query<Record<string, unknown>>(
+        `SELECT feed_id, timestamp, category, item_name, unit, rate_inr, market_source, quality_grade, verification_status
+         FROM commodity_river
+         ${whereClause}
+         ORDER BY timestamp DESC, feed_id ASC`,
+        params,
+      );
+
+      if (format === 'csv') {
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename="adwitix_river_feed.csv"');
+        const csv = toCsv(rows, ['feed_id', 'timestamp', 'category', 'item_name', 'unit', 'rate_inr', 'market_source', 'quality_grade', 'verification_status']);
+        return res.send(csv);
       }
-    ];
 
-    let filtered = riverFeeds;
-    if (category && typeof category === 'string') {
-      filtered = filtered.filter(f => f.category.toLowerCase() === category.toLowerCase());
+      return res.json({
+        success: true,
+        totalFeeds: rows.length,
+        timestamp: new Date().toISOString(),
+        feeds: rows,
+      });
+    } catch (error: any) {
+      console.error('River feed export failed:', error);
+      return res.status(500).json({ success: false, error: 'Failed to export commodity river feed from database.' });
     }
-
-    if (format === 'csv') {
-      const headers = Object.keys(filtered[0]).join(',');
-      const rows = filtered.map(r => Object.values(r).map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename="adwitix_river_feed.csv"');
-      return res.send(`${headers}\n${rows}`);
-    }
-
-    return res.json({
-      success: true,
-      totalFeeds: filtered.length,
-      timestamp: new Date().toISOString(),
-      feeds: filtered
-    });
   });
 
   // 3. Export Historical Recovery Valuations
-  app.get('/api/v1/export/valuation-history', (req, res) => {
-    const { variant_id, format = 'json' } = req.query;
+  app.get('/api/v1/export/valuation-history', async (req, res) => {
+    try {
+      const { variant_id, format = 'json' } = req.query;
+      const whereClause = variant_id && typeof variant_id === 'string' ? 'WHERE vh.variant_id = ?' : '';
+      const params = variant_id && typeof variant_id === 'string' ? [variant_id] : [];
 
-    const historyRecords = [
-      {
-        history_id: 'VAL_HIST_1001',
-        date_timestamp: '2026-08-04T06:00:00Z',
-        variant_id: variant_id || 'VAR_SWIFT_ZXI',
-        variant_name: 'Swift ZXi+ AMT',
-        oem_name: 'Maruti Suzuki',
-        kerb_weight_kg: 920,
-        ferrous_value_inr: 24794,
-        non_ferrous_value_inr: 12450,
-        pgm_assemblies_value_inr: 18500,
-        total_recovery_value_trv_inr: 55744,
-        verification_flag: 'Clean Water (100% Verified)'
-      },
-      {
-        history_id: 'VAL_HIST_1002',
-        date_timestamp: '2026-08-03T06:00:00Z',
-        variant_id: variant_id || 'VAR_NEXON_EV_45',
-        variant_name: 'Nexon EV Empowered+ 45 kWh',
-        oem_name: 'Tata Motors',
-        kerb_weight_kg: 1400,
-        ferrous_value_inr: 29645,
-        non_ferrous_value_inr: 48900,
-        pgm_assemblies_value_inr: 32000,
-        total_recovery_value_trv_inr: 110545,
-        verification_flag: 'Clean Water (100% Verified)'
+      const rows = await query<Record<string, unknown>>(
+        `SELECT
+          vh.history_id,
+          vh.date_timestamp,
+          vh.variant_id,
+          v.variant_name,
+          m.manufacturer_name AS oem_name,
+          vh.kerb_weight_kg,
+          vh.ferrous_value_inr,
+          vh.non_ferrous_value_inr,
+          vh.pgm_assemblies_value_inr,
+          vh.total_recovery_value_trv_inr,
+          vh.verification_flag
+        FROM valuation_history vh
+        JOIN vehicle_variants v ON vh.variant_id = v.variant_id
+        JOIN vehicle_models mod ON v.model_id = mod.model_id
+        JOIN vehicle_manufacturers m ON mod.manufacturer_id = m.manufacturer_id
+        ${whereClause}
+        ORDER BY vh.date_timestamp DESC`,
+        params,
+      );
+
+      if (format === 'csv') {
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename="adwitix_valuation_history.csv"');
+        const csv = toCsv(rows, ['history_id', 'date_timestamp', 'variant_id', 'variant_name', 'oem_name', 'kerb_weight_kg', 'ferrous_value_inr', 'non_ferrous_value_inr', 'pgm_assemblies_value_inr', 'total_recovery_value_trv_inr', 'verification_flag']);
+        return res.send(csv);
       }
-    ];
 
-    if (format === 'csv') {
-      const headers = Object.keys(historyRecords[0]).join(',');
-      const rows = historyRecords.map(r => Object.values(r).map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename="adwitix_valuation_history.csv"');
-      return res.send(`${headers}\n${rows}`);
+      return res.json({
+        success: true,
+        recordsCount: rows.length,
+        history: rows,
+      });
+    } catch (error: any) {
+      console.error('Valuation history export failed:', error);
+      return res.status(500).json({ success: false, error: 'Failed to export valuation history from database.' });
     }
-
-    return res.json({
-      success: true,
-      recordsCount: historyRecords.length,
-      history: historyRecords
-    });
   });
 
   // 4. Real-time Concoction Valuation Calculator Endpoint
-  app.post('/api/v1/concoction/calculate', (req, res) => {
-    const {
-      kerb_weight_kg = 1100,
-      body_type = 'Hatchback',
-      steel_rate_per_kg = 38.50,
-      alum_rate_per_kg = 218.40,
-      pgm_multiplier = 1.0
-    } = req.body;
+  app.post('/api/v1/concoction/calculate', async (req, res) => {
+    try {
+      const { kerb_weight_kg = 1100, body_type = 'Hatchback', steel_rate_per_kg, alum_rate_per_kg, pgm_multiplier = 1.0 } = req.body;
+      const weight = Number(kerb_weight_kg) || 1100;
+      const bodyTypeText = String(body_type || 'Hatchback').toLowerCase();
 
-    const weight = Number(kerb_weight_kg) || 1100;
-    
-    // Archetype recipe coefficients
-    const steelWeight = weight * 0.65; // 65% steel
-    const alumWeight = weight * 0.12;  // 12% aluminum
-    const copperWeight = weight * 0.03; // 3% copper
+      const recipes = await query<{
+        archetype_name: string;
+        steel_fraction: number;
+        aluminum_fraction: number;
+        copper_fraction: number;
+        pgm_base_value_inr: number;
+      }>(
+        'SELECT archetype_name, steel_fraction, aluminum_fraction, copper_fraction, pgm_base_value_inr FROM valuation_recipes WHERE is_active = 1',
+      );
 
-    const ferrousVal = Math.round(steelWeight * Number(steel_rate_per_kg));
-    const nonFerrousVal = Math.round((alumWeight * Number(alum_rate_per_kg)) + (copperWeight * 720));
-    const pgmAssemblyVal = Math.round(18500 * Number(pgm_multiplier));
+      const recipe =
+        recipes.find((item) => bodyTypeText.includes(item.archetype_name.toLowerCase())) ||
+        recipes.find((item) => item.archetype_name.toLowerCase().includes('electric') && bodyTypeText.includes('ev')) ||
+        recipes[0];
 
-    const totalRecoveryValueINR = ferrousVal + nonFerrousVal + pgmAssemblyVal;
+      if (!recipe) {
+        return res.status(500).json({ success: false, error: 'No active valuation recipe found in database.' });
+      }
 
-    return res.json({
-      success: true,
-      inputParameters: {
-        kerb_weight_kg: weight,
-        body_type,
-        steel_rate_per_kg,
-        alum_rate_per_kg,
-        pgm_multiplier
-      },
-      materialBreakdown: {
-        steel_weight_kg: Math.round(steelWeight),
-        aluminum_weight_kg: Math.round(alumWeight),
-        copper_weight_kg: Math.round(copperWeight),
-      },
-      valueComponentsINR: {
-        ferrous_recovery_value: ferrousVal,
-        non_ferrous_recovery_value: nonFerrousVal,
-        pgm_catalyst_assembly_value: pgmAssemblyVal,
-      },
-      totalRecoveryValueTRVINR: totalRecoveryValueINR,
-      calculatedAt: new Date().toISOString()
-    });
+      const steelRate = Number(steel_rate_per_kg) || (await getLatestRateByCategory('Ferrous')) || 38.5;
+      const aluminumRate = Number(alum_rate_per_kg) || (await getLatestRateByCategory('Non-Ferrous', 'Aluminium')) || 218.4;
+      const copperRate = (await getLatestRateByCategory('Non-Ferrous', 'Copper')) || 720;
+
+      const steelWeight = weight * Number(recipe.steel_fraction || 0);
+      const alumWeight = weight * Number(recipe.aluminum_fraction || 0);
+      const copperWeight = weight * Number(recipe.copper_fraction || 0);
+
+      const ferrousVal = Math.round(steelWeight * steelRate);
+      const nonFerrousVal = Math.round(alumWeight * aluminumRate + copperWeight * copperRate);
+      const pgmAssemblyVal = Math.round(Number(recipe.pgm_base_value_inr || 0) * Number(pgm_multiplier));
+      const totalRecoveryValueINR = ferrousVal + nonFerrousVal + pgmAssemblyVal;
+
+      return res.json({
+        success: true,
+        recipe: recipe.archetype_name,
+        inputParameters: {
+          kerb_weight_kg: weight,
+          body_type,
+          steel_rate_per_kg: steelRate,
+          alum_rate_per_kg: aluminumRate,
+          pgm_multiplier,
+        },
+        materialBreakdown: {
+          steel_weight_kg: Math.round(steelWeight),
+          aluminum_weight_kg: Math.round(alumWeight),
+          copper_weight_kg: Math.round(copperWeight),
+        },
+        valueComponentsINR: {
+          ferrous_recovery_value: ferrousVal,
+          non_ferrous_recovery_value: nonFerrousVal,
+          pgm_catalyst_assembly_value: pgmAssemblyVal,
+        },
+        totalRecoveryValueTRVINR: totalRecoveryValueINR,
+        calculatedAt: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Concoction calculation failed:', error);
+      return res.status(500).json({ success: false, error: 'Failed to calculate concoction valuation from database-backed inputs.' });
+    }
   });
 
   // 5. Database Schema & SQL DDL Export Endpoints
@@ -722,8 +690,29 @@ CREATE TABLE IF NOT EXISTS valuation_history (
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  await initDatabase();
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[ADWITIX Research Engine] Server running on http://0.0.0.0:${PORT}`);
+  });
+
+  const shutdown = async (signal: string) => {
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+    server.close(async () => {
+      try {
+        await closeDatabase();
+      } finally {
+        process.exit(0);
+      }
+    });
+  };
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
   });
 }
 
@@ -858,4 +847,7 @@ function generateFallbackResearch(query: string, categoryPreference?: string) {
   };
 }
 
-startServer();
+startServer().catch((error) => {
+  console.error('Server startup failed:', error);
+  process.exit(1);
+});
