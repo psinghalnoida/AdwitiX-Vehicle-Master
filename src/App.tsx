@@ -29,6 +29,8 @@ import { PublicValuationQuery } from './components/PublicValuationQuery';
 import { AddRecordModal } from './components/AddRecordModal';
 import { DetailModal } from './components/DetailModal';
 import { AdminAuthModal } from './components/AdminAuthModal';
+import { SystemDiagnosticsModal } from './components/SystemDiagnosticsModal';
+import { DataLedgerViewer } from './components/DataLedgerViewer';
 
 export default function App() {
   const [manufacturers, setManufacturers] = useState<Manufacturer[]>(INITIAL_MANUFACTURERS);
@@ -39,6 +41,8 @@ export default function App() {
 
   const [customFlatRecords, setCustomFlatRecords] = useState<FlatVehicleRecord[]>([]);
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
+  const [isFetchingData, setIsFetchingData] = useState<boolean>(false);
+  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(new Date());
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('master_tables');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -51,35 +55,55 @@ export default function App() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
 
+  // System Diagnostics Modal State
+  const [isDiagnosticsModalOpen, setIsDiagnosticsModalOpen] = useState<boolean>(false);
+
   const [initialFuelFilter, setInitialFuelFilter] = useState<string>('All');
   const [initialBodyFilter, setInitialBodyFilter] = useState<string>('All');
 
-  // Load Live Data from Backend REST APIs on Mount
-  useEffect(() => {
-    let isMounted = true;
-    const fetchLiveData = async () => {
-      try {
-        const [mfgRes, modRes, varRes, specRes] = await Promise.all([
-          fetch('/api/v1/manufacturers').then(r => r.ok ? r.json() : null),
-          fetch('/api/v1/models').then(r => r.ok ? r.json() : null),
-          fetch('/api/v1/variants').then(r => r.ok ? r.json() : null),
-          fetch('/api/v1/specifications').then(r => r.ok ? r.json() : null),
-        ]);
-
-        if (isMounted) {
-          if (mfgRes?.data && mfgRes.data.length > 0) setManufacturers(mfgRes.data);
-          if (modRes?.data && modRes.data.length > 0) setModels(modRes.data);
-          if (varRes?.data && varRes.data.length > 0) setVariants(varRes.data);
-          if (specRes?.data && specRes.data.length > 0) setSpecifications(specRes.data);
-          setIsLiveConnected(true);
+  // Function to reload live data from MySQL Database
+  const fetchLiveData = async () => {
+    setIsFetchingData(true);
+    try {
+      const safeFetchJson = async (url: string) => {
+        try {
+          const r = await fetch(url);
+          if (!r.ok) return null;
+          const contentType = r.headers.get('content-type');
+          if (contentType && contentType.includes('application/json')) {
+            return await r.json();
+          }
+          return null;
+        } catch {
+          return null;
         }
-      } catch (err) {
-        console.error('Failed to load live backend data:', err);
-      }
-    };
+      };
 
+      const [mfgRes, modRes, varRes, specRes] = await Promise.all([
+        safeFetchJson('/api/v1/manufacturers'),
+        safeFetchJson('/api/v1/models'),
+        safeFetchJson('/api/v1/variants'),
+        safeFetchJson('/api/v1/specifications'),
+      ]);
+
+      if (mfgRes?.data?.length) setManufacturers(mfgRes.data);
+      if (modRes?.data?.length) setModels(modRes.data);
+      if (varRes?.data?.length) setVariants(varRes.data);
+      if (specRes?.data?.length) setSpecifications(specRes.data);
+      setIsLiveConnected(true);
+      setLastFetchTime(new Date());
+    } catch (err) {
+      console.warn('Live backend data connection status:', err);
+    } finally {
+      setIsFetchingData(false);
+    }
+  };
+
+  // Load Live Data from Backend REST APIs on Mount & Periodically Sync with MySQL
+  useEffect(() => {
     fetchLiveData();
-    return () => { isMounted = false; };
+    const interval = setInterval(fetchLiveData, 15000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleAuthenticateAdmin = (mpin: string): boolean => {
@@ -114,13 +138,16 @@ export default function App() {
 
     // Send to live server API
     try {
-      await fetch('/api/v1/records', {
+      const res = await fetch('/api/v1/records', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newRecord)
       });
+      if (!res.ok) {
+        console.warn(`Record post API returned status ${res.status}`);
+      }
     } catch (e) {
-      console.error('Failed to post record live to backend API:', e);
+      console.warn('Backend API temporarily unreachable, saved record locally in state:', e);
     }
 
     // Also update raw local tables for relational completeness
@@ -217,6 +244,10 @@ export default function App() {
         variantCount={allFlatRecords.length}
         isAdminAuthenticated={isAdminAuthenticated}
         onOpenAdminAuthModal={() => setIsAdminModalOpen(true)}
+        onOpenDiagnosticsModal={() => setIsDiagnosticsModalOpen(true)}
+        isFetchingData={isFetchingData}
+        lastFetchTime={lastFetchTime}
+        onTriggerFetch={fetchLiveData}
       />
 
       {/* Main Container */}
@@ -296,11 +327,26 @@ export default function App() {
           />
         )}
 
-        {/* Tab 6: Automated Research Engine (Gemini 3.6 Flash) */}
+        {/* Tab 6: Automated Research Engine (Gemini 3.5 Flash) */}
         {activeTab === 'research_engine' && (
           <ResearchEngine
-            onIngestRecord={handleAddRecord}
+            onIngestRecord={async (rec) => {
+              await handleAddRecord(rec);
+              await fetchLiveData();
+            }}
+            onRefreshFromDb={fetchLiveData}
             existingRecordsCount={allFlatRecords.length}
+            isAdminAuthenticated={isAdminAuthenticated}
+            onOpenAdminAuthModal={() => setIsAdminModalOpen(true)}
+          />
+        )}
+
+        {/* Tab 7: Data & Sync Audit Ledger */}
+        {activeTab === 'audit_ledger' && (
+          <DataLedgerViewer
+            isFetchingData={isFetchingData}
+            lastFetchTime={lastFetchTime}
+            onTriggerFetch={fetchLiveData}
             isAdminAuthenticated={isAdminAuthenticated}
             onOpenAdminAuthModal={() => setIsAdminModalOpen(true)}
           />
@@ -342,6 +388,11 @@ export default function App() {
         images={images}
       />
 
+      {/* System Diagnostics Modal */}
+      <SystemDiagnosticsModal
+        isOpen={isDiagnosticsModalOpen}
+        onClose={() => setIsDiagnosticsModalOpen(false)}
+      />
     </div>
   );
 }

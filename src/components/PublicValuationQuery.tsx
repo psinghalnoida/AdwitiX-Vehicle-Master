@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { FlatVehicleRecord } from '../types';
+import { FlatVehicleRecord, CommodityRiverFeed } from '../types';
 import { INITIAL_COMMODITY_FEEDS, INITIAL_MATERIAL_ARCHETYPES } from '../data/riverData';
 
 interface PublicValuationQueryProps {
@@ -61,7 +61,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [isCertificateOpen, setIsCertificateOpen] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
-  const [liveRiverFeeds, setLiveRiverFeeds] = useState(INITIAL_COMMODITY_FEEDS);
+  const [liveRiverFeeds, setLiveRiverFeeds] = useState<CommodityRiverFeed[]>([]);
 
   const certRefElement = useRef<HTMLDivElement>(null);
 
@@ -69,13 +69,21 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   useEffect(() => {
     let isMounted = true;
     fetch('/api/v1/export/river-feed')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (isMounted && data?.feeds && data.feeds.length > 0) {
-          setLiveRiverFeeds(data.feeds);
+      .then(r => {
+        if (!r.ok) return null;
+        const contentType = r.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return r.json();
+        }
+        return null;
+      })
+      .then(res => {
+        const feedList = res?.data || res?.feeds || [];
+        if (isMounted) {
+          setLiveRiverFeeds(feedList);
         }
       })
-      .catch(err => console.error('Failed to load live river rates for valuation query:', err));
+      .catch(err => console.warn('Live river rates connection notice:', err));
 
     return () => { isMounted = false; };
   }, []);

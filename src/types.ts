@@ -95,6 +95,7 @@ export interface FlatVehicleRecord {
   Status: LaunchStatus;
   Official_Model_URL: string;
   Source: string;
+  Kerb_Weight_kg?: number | string;
   // Extended fields for rich details
   Power_PS?: number | string;
   Torque_Nm?: number | string;
@@ -129,18 +130,33 @@ export interface DailyScheduleConfig {
   obsoleteModelsFrozen: number;
 }
 
-export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine';
+export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine' | 'audit_ledger';
+
+export type LedgerEventType = 'DATA_FETCH' | 'CREATION' | 'UPDATE' | 'DELETION' | 'GEMINI_SYNC';
+
+export interface DataLedgerEntry {
+  ledger_id: string;
+  timestamp: string; // ISO or formatted date & time
+  event_type: LedgerEventType;
+  source: string;
+  action_title: string;
+  details?: string;
+  updates_made?: string;
+  deletions_made?: string;
+  status: 'SUCCESS' | 'IN_PROGRESS' | 'FAILED';
+  duration_ms?: number;
+}
 
 export interface CommodityRiverFeed {
   feed_id: string;
   timestamp: string;
-  category: 'Ferrous' | 'Non-Ferrous' | 'PGM Index' | 'High-Value Assemblies';
+  category: 'Ferrous' | 'Non-Ferrous' | 'PGM Index' | 'High-Value Assemblies' | 'Ferrous Scrap' | 'Non-Ferrous Scrap' | 'Battery & Hazardous' | 'PGM Assemblies' | 'Plastics & Rubber' | (string & {});
   item_name: string;
-  unit: '₹/kg' | '₹/gram' | '₹/unit';
+  unit: '₹/kg' | '₹/gram' | '₹/unit' | (string & {});
   rate_inr: number;
   market_source: string;
   quality_grade: string;
-  verification_status: 'Verified' | 'Verification Pending';
+  verification_status: 'Verified' | 'Verification Pending' | 'Clean Water (100% Verified)' | (string & {});
 }
 
 export interface MaterialArchetypeRecipe {

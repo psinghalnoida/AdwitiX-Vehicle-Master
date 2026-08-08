@@ -1,169 +1,57 @@
 import { Manufacturer, VehicleModel, Variant, Specification, VehicleImage, FlatVehicleRecord, VehicleCategory } from '../types';
 
 export const INITIAL_MANUFACTURERS: Manufacturer[] = [
-  // PASSENGER VEHICLES
-  { Manufacturer_ID: 'MFG001', Manufacturer_Name: 'Maruti Suzuki', Website: 'https://www.marutisuzuki.com', Country: 'India/Japan', Category: 'Passenger Vehicle', Active_Models_Count: 18 },
-  { Manufacturer_ID: 'MFG002', Manufacturer_Name: 'Hyundai Motor India', Website: 'https://www.hyundai.com/in', Country: 'South Korea', Category: 'Passenger Vehicle', Active_Models_Count: 13 },
-  { Manufacturer_ID: 'MFG003', Manufacturer_Name: 'Tata Motors (Passenger)', Website: 'https://cars.tatamotors.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 16 },
-  { Manufacturer_ID: 'MFG004', Manufacturer_Name: 'Mahindra Auto', Website: 'https://auto.mahindra.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 15 },
-  { Manufacturer_ID: 'MFG005', Manufacturer_Name: 'Toyota Kirloskar Motor', Website: 'https://www.toyotabharat.com', Country: 'Japan', Category: 'Passenger Vehicle', Active_Models_Count: 12 },
-  { Manufacturer_ID: 'MFG006', Manufacturer_Name: 'Kia India', Website: 'https://www.kia.com/in', Country: 'South Korea', Category: 'Passenger Vehicle', Active_Models_Count: 9 },
-  { Manufacturer_ID: 'MFG007', Manufacturer_Name: 'Honda Cars India', Website: 'https://www.hondacarindia.com', Country: 'Japan', Category: 'Passenger Vehicle', Active_Models_Count: 5 },
-  { Manufacturer_ID: 'MFG008', Manufacturer_Name: 'MG Motor India', Website: 'https://www.mgmotor.co.in', Country: 'UK/China', Category: 'Passenger Vehicle', Active_Models_Count: 8 },
-  { Manufacturer_ID: 'MFG009', Manufacturer_Name: 'Skoda Auto India', Website: 'https://www.skoda-auto.co.in', Country: 'Czech Republic', Category: 'Passenger Vehicle', Active_Models_Count: 6 },
-  { Manufacturer_ID: 'MFG010', Manufacturer_Name: 'Volkswagen India', Website: 'https://www.volkswagen.co.in', Country: 'Germany', Category: 'Passenger Vehicle', Active_Models_Count: 5 },
-  { Manufacturer_ID: 'MFG011', Manufacturer_Name: 'Nissan India', Website: 'https://www.nissan.in', Country: 'Japan', Category: 'Passenger Vehicle', Active_Models_Count: 4 },
-  { Manufacturer_ID: 'MFG012', Manufacturer_Name: 'Citroën India', Website: 'https://www.citroen.in', Country: 'France', Category: 'Passenger Vehicle', Active_Models_Count: 5 },
-  { Manufacturer_ID: 'MFG013', Manufacturer_Name: 'BYD India', Website: 'https://bydautoindia.com', Country: 'China', Category: 'Passenger Vehicle', Active_Models_Count: 4 },
-  { Manufacturer_ID: 'MFG014', Manufacturer_Name: 'BMW India', Website: 'https://www.bmw.in', Country: 'Germany', Category: 'Passenger Vehicle', Active_Models_Count: 14 },
-  { Manufacturer_ID: 'MFG015', Manufacturer_Name: 'Mercedes-Benz India', Website: 'https://www.mercedes-benz.co.in', Country: 'Germany', Category: 'Passenger Vehicle', Active_Models_Count: 16 },
+  // Passenger Vehicles (PV) - 14 OEMs
+  { Manufacturer_ID: 'MFG001', Manufacturer_Name: 'Maruti Suzuki', Website: 'https://www.marutisuzuki.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG002', Manufacturer_Name: 'Hyundai Motor India', Website: 'https://www.hyundai.com/in', Country: 'India / South Korea', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG003', Manufacturer_Name: 'Tata Motors', Website: 'https://cars.tatamotors.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG004', Manufacturer_Name: 'Mahindra & Mahindra', Website: 'https://auto.mahindra.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG005', Manufacturer_Name: 'Toyota Kirloskar Motor', Website: 'https://www.toyotabharat.com', Country: 'India / Japan', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG006', Manufacturer_Name: 'Honda Cars India', Website: 'https://www.hondacarindia.com', Country: 'India / Japan', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG007', Manufacturer_Name: 'Kia India', Website: 'https://www.kia.com/in', Country: 'India / South Korea', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG008', Manufacturer_Name: 'MG Motor India', Website: 'https://www.mgmotor.co.in', Country: 'India / UK-China', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG009', Manufacturer_Name: 'Volkswagen India', Website: 'https://www.volkswagen.co.in', Country: 'India / Germany', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG010', Manufacturer_Name: 'Škoda Auto India', Website: 'https://www.skoda-auto.co.in', Country: 'India / Czechia', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG011', Manufacturer_Name: 'Renault India', Website: 'https://www.renault.co.in', Country: 'India / France', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG012', Manufacturer_Name: 'Nissan India', Website: 'https://www.nissan.in', Country: 'India / Japan', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG013', Manufacturer_Name: 'Force Motors', Website: 'https://www.forcemotors.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG014', Manufacturer_Name: 'BYD India', Website: 'https://www.byd.com/in', Country: 'India / China', Category: 'Passenger Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
 
-  // COMMERCIAL VEHICLES
-  { Manufacturer_ID: 'MFG101', Manufacturer_Name: 'Tata Motors Commercial', Website: 'https://commercialvehicles.tatamotors.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 24 },
-  { Manufacturer_ID: 'MFG102', Manufacturer_Name: 'Ashok Leyland', Website: 'https://www.ashokleyland.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 20 },
-  { Manufacturer_ID: 'MFG103', Manufacturer_Name: 'Eicher Commercial Vehicles (VECV)', Website: 'https://www.eicher.in', Country: 'India/Sweden', Category: 'Commercial Vehicle', Active_Models_Count: 18 },
-  { Manufacturer_ID: 'MFG104', Manufacturer_Name: 'Mahindra Commercial', Website: 'https://mahindralastmilemobility.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 15 },
-  { Manufacturer_ID: 'MFG105', Manufacturer_Name: 'Force Motors', Website: 'https://www.forcemotors.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 10 },
-  { Manufacturer_ID: 'MFG106', Manufacturer_Name: 'BharatBenz', Website: 'https://www.bharatbenz.com', Country: 'Germany/India', Category: 'Commercial Vehicle', Active_Models_Count: 12 },
+  // Commercial Vehicles (CV) - 10 OEMs
+  { Manufacturer_ID: 'MFG015', Manufacturer_Name: 'Ashok Leyland', Website: 'https://www.ashokleyland.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG016', Manufacturer_Name: 'Tata Motors Commercial', Website: 'https://cv.tatamotors.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG017', Manufacturer_Name: 'VE Commercial Vehicles (Eicher)', Website: 'https://www.eicher.in', Country: 'India / Sweden', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG018', Manufacturer_Name: 'BharatBenz (Daimler India)', Website: 'https://www.bharatbenz.com', Country: 'India / Germany', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG019', Manufacturer_Name: 'Force Motors Commercial', Website: 'https://www.forcemotors.com/commercial', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG020', Manufacturer_Name: 'Sonalika Tractors', Website: 'https://www.sonalika.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG021', Manufacturer_Name: 'Mahindra Truck & Bus', Website: 'https://www.mahindratruckandbus.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG022', Manufacturer_Name: 'Olectra Greentech', Website: 'https://olectra.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG023', Manufacturer_Name: 'Switch Mobility', Website: 'https://www.switchmobilitytech.com', Country: 'India / UK', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG024', Manufacturer_Name: 'JBM Auto', Website: 'https://www.jbmgroup.com', Country: 'India', Category: 'Commercial Vehicle', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
 
-  // TWO-WHEELERS
-  { Manufacturer_ID: 'MFG201', Manufacturer_Name: 'Hero MotoCorp', Website: 'https://www.heromotocorp.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 22 },
-  { Manufacturer_ID: 'MFG202', Manufacturer_Name: 'Honda 2Wheelers India', Website: 'https://www.honda2wheelersindia.com', Country: 'Japan', Category: 'Two-Wheeler', Active_Models_Count: 19 },
-  { Manufacturer_ID: 'MFG203', Manufacturer_Name: 'TVS Motor Company', Website: 'https://www.tvsmotor.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 17 },
-  { Manufacturer_ID: 'MFG204', Manufacturer_Name: 'Bajaj Auto', Website: 'https://www.bajajauto.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 21 },
-  { Manufacturer_ID: 'MFG205', Manufacturer_Name: 'Royal Enfield', Website: 'https://www.royalenfield.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 12 },
-  { Manufacturer_ID: 'MFG206', Manufacturer_Name: 'Ather Energy', Website: 'https://www.atherenergy.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 6 },
-  { Manufacturer_ID: 'MFG207', Manufacturer_Name: 'Ola Electric', Website: 'https://www.olaelectric.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 8 },
-  { Manufacturer_ID: 'MFG208', Manufacturer_Name: 'India Yamaha Motor', Website: 'https://www.yamaha-motor-india.com', Country: 'Japan', Category: 'Two-Wheeler', Active_Models_Count: 10 }
+  // Two-Wheelers & EV Scooters (2W) - 14 OEMs
+  { Manufacturer_ID: 'MFG025', Manufacturer_Name: 'Hero MotoCorp', Website: 'https://www.heromotocorp.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG026', Manufacturer_Name: 'Honda Motorcycle & Scooter India', Website: 'https://www.honda2wheelersindia.com', Country: 'India / Japan', Category: 'Two-Wheeler', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG027', Manufacturer_Name: 'TVS Motor Company', Website: 'https://www.tvsmotor.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG028', Manufacturer_Name: 'Bajaj Auto', Website: 'https://www.bajajauto.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG029', Manufacturer_Name: 'Royal Enfield', Website: 'https://www.royalenfield.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG030', Manufacturer_Name: 'Yamaha Motor India', Website: 'https://www.yamaha-motor-india.com', Country: 'India / Japan', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG031', Manufacturer_Name: 'Suzuki Motorcycle India', Website: 'https://www.suzukimotorcycle.co.in', Country: 'India / Japan', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG032', Manufacturer_Name: 'Ather Energy', Website: 'https://www.atherenergy.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG033', Manufacturer_Name: 'Ola Electric', Website: 'https://www.olaelectric.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG034', Manufacturer_Name: 'Revolt Motors', Website: 'https://www.revoltmotors.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG035', Manufacturer_Name: 'Okinawa Autotech', Website: 'https://okinawascooters.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG036', Manufacturer_Name: 'Hero Electric', Website: 'https://heroelectric.in', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG037', Manufacturer_Name: 'Ampere Vehicles (Greaves)', Website: 'https://amperevehicles.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG038', Manufacturer_Name: 'Ultraviolette Automotive', Website: 'https://www.ultraviolette.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
 ];
 
-export const INITIAL_MODELS: VehicleModel[] = [
-  // --- PASSENGER VEHICLES ---
-  { Model_ID: 'MOD001', Manufacturer_ID: 'MFG001', Model_Name: 'Swift (Gen 4)', Category: 'Passenger Vehicle', Launch_Date: '2024-05-09', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.marutisuzuki.com/swift' },
-  { Model_ID: 'MOD002', Manufacturer_ID: 'MFG001', Model_Name: 'Brezza', Category: 'Passenger Vehicle', Launch_Date: '2022-06-30', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.marutisuzuki.com/brezza' },
-  { Model_ID: 'MOD003', Manufacturer_ID: 'MFG001', Model_Name: 'e Vitara', Category: 'Passenger Vehicle', Launch_Date: '2025-01-15', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.nexaexperience.com/e-vitara' },
-  { Model_ID: 'MOD004', Manufacturer_ID: 'MFG001', Model_Name: 'Fronx', Category: 'Passenger Vehicle', Launch_Date: '2023-04-24', Discontinued_Date: 'N/A', Body_Type: 'Crossover', Official_Model_URL: 'https://www.nexaexperience.com/fronx' },
-  { Model_ID: 'MOD005', Manufacturer_ID: 'MFG001', Model_Name: 'Grand Vitara', Category: 'Passenger Vehicle', Launch_Date: '2022-09-26', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.nexaexperience.com/grand-vitara' },
+export const INITIAL_MODELS: VehicleModel[] = [];
 
-  { Model_ID: 'MOD010', Manufacturer_ID: 'MFG003', Model_Name: 'Curvv', Category: 'Passenger Vehicle', Launch_Date: '2024-09-02', Discontinued_Date: 'N/A', Body_Type: 'SUV Coupé', Official_Model_URL: 'https://cars.tatamotors.com/curvv' },
-  { Model_ID: 'MOD011', Manufacturer_ID: 'MFG003', Model_Name: 'Curvv EV', Category: 'Passenger Vehicle', Launch_Date: '2024-08-07', Discontinued_Date: 'N/A', Body_Type: 'SUV Coupé', Official_Model_URL: 'https://ev.tatamotors.com/curvv-ev' },
-  { Model_ID: 'MOD012', Manufacturer_ID: 'MFG003', Model_Name: 'Nexon EV', Category: 'Passenger Vehicle', Launch_Date: '2023-09-14', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://ev.tatamotors.com/nexon-ev' },
+export const INITIAL_VARIANTS: Variant[] = [];
 
-  { Model_ID: 'MOD020', Manufacturer_ID: 'MFG004', Model_Name: 'XUV 7XO', Category: 'Passenger Vehicle', Launch_Date: '2025-02-10', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://auto.mahindra.com/xuv7xo' },
-  { Model_ID: 'MOD021', Manufacturer_ID: 'MFG004', Model_Name: 'Thar Roxx', Category: 'Passenger Vehicle', Launch_Date: '2024-08-15', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://auto.mahindra.com/thar-roxx' },
-  { Model_ID: 'MOD022', Manufacturer_ID: 'MFG004', Model_Name: 'BE 6e', Category: 'Passenger Vehicle', Launch_Date: '2024-11-26', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://auto.mahindra.com/be6e' },
-
-  { Model_ID: 'MOD030', Manufacturer_ID: 'MFG002', Model_Name: 'Creta (Facelift)', Category: 'Passenger Vehicle', Launch_Date: '2024-01-16', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.hyundai.com/in/creta' },
-  { Model_ID: 'MOD031', Manufacturer_ID: 'MFG002', Model_Name: 'Creta EV', Category: 'Passenger Vehicle', Launch_Date: '2025-01-20', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.hyundai.com/in/creta-ev' },
-
-  { Model_ID: 'MOD040', Manufacturer_ID: 'MFG005', Model_Name: 'Innova Hycross', Category: 'Passenger Vehicle', Launch_Date: '2022-11-25', Discontinued_Date: 'N/A', Body_Type: 'MPV', Official_Model_URL: 'https://www.toyotabharat.com/innova-hycross' },
-  { Model_ID: 'MOD050', Manufacturer_ID: 'MFG006', Model_Name: 'Syros', Category: 'Passenger Vehicle', Launch_Date: '2025-02-01', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.kia.com/in/syros' },
-
-  // --- COMMERCIAL VEHICLES ---
-  { Model_ID: 'MOD101', Manufacturer_ID: 'MFG101', Model_Name: 'Ace EV', Category: 'Commercial Vehicle', Launch_Date: '2022-05-05', Discontinued_Date: 'N/A', Body_Type: 'SCV (Small Commercial)', Official_Model_URL: 'https://commercialvehicles.tatamotors.com/ace-ev' },
-  { Model_ID: 'MOD102', Manufacturer_ID: 'MFG101', Model_Name: 'Intra V50', Category: 'Commercial Vehicle', Launch_Date: '2023-09-12', Discontinued_Date: 'N/A', Body_Type: 'SCV (Small Commercial)', Official_Model_URL: 'https://commercialvehicles.tatamotors.com/intra-v50' },
-  { Model_ID: 'MOD103', Manufacturer_ID: 'MFG101', Model_Name: 'Signa 2823.K Tipper', Category: 'Commercial Vehicle', Launch_Date: '2021-04-10', Discontinued_Date: 'N/A', Body_Type: 'Tipper / Dumper', Official_Model_URL: 'https://commercialvehicles.tatamotors.com/signa-tipper' },
-  { Model_ID: 'MOD104', Manufacturer_ID: 'MFG101', Model_Name: 'Starbus Electric 12M', Category: 'Commercial Vehicle', Launch_Date: '2022-08-15', Discontinued_Date: 'N/A', Body_Type: 'Bus & Mini Bus', Official_Model_URL: 'https://commercialvehicles.tatamotors.com/starbus-ev' },
-
-  { Model_ID: 'MOD105', Manufacturer_ID: 'MFG102', Model_Name: 'Bada Dost i4', Category: 'Commercial Vehicle', Launch_Date: '2020-09-18', Discontinued_Date: 'N/A', Body_Type: 'LCV (Light Commercial)', Official_Model_URL: 'https://www.ashokleyland.com/bada-dost' },
-  { Model_ID: 'MOD106', Manufacturer_ID: 'MFG102', Model_Name: 'AVTR 2820 Tipper', Category: 'Commercial Vehicle', Launch_Date: '2021-02-15', Discontinued_Date: 'N/A', Body_Type: 'Tipper / Dumper', Official_Model_URL: 'https://www.ashokleyland.com/avtr-2820' },
-
-  { Model_ID: 'MOD107', Manufacturer_ID: 'MFG103', Model_Name: 'Eicher Pro 2049', Category: 'Commercial Vehicle', Launch_Date: '2020-07-20', Discontinued_Date: 'N/A', Body_Type: 'LCV (Light Commercial)', Official_Model_URL: 'https://www.eicher.in/pro-2049' },
-  { Model_ID: 'MOD108', Manufacturer_ID: 'MFG103', Model_Name: 'Eicher Skyline Pro Bus', Category: 'Commercial Vehicle', Launch_Date: '2021-11-05', Discontinued_Date: 'N/A', Body_Type: 'Bus & Mini Bus', Official_Model_URL: 'https://www.eicher.in/skyline-bus' },
-
-  { Model_ID: 'MOD109', Manufacturer_ID: 'MFG104', Model_Name: 'Bolero Maxx Pik-Up HD', Category: 'Commercial Vehicle', Launch_Date: '2023-04-25', Discontinued_Date: 'N/A', Body_Type: 'SCV (Small Commercial)', Official_Model_URL: 'https://mahindralastmilemobility.com/bolero-maxx' },
-  { Model_ID: 'MOD110', Manufacturer_ID: 'MFG104', Model_Name: 'Veero', Category: 'Commercial Vehicle', Launch_Date: '2024-09-16', Discontinued_Date: 'N/A', Body_Type: 'LCV (Light Commercial)', Official_Model_URL: 'https://mahindralastmilemobility.com/veero' },
-
-  { Model_ID: 'MOD111', Manufacturer_ID: 'MFG105', Model_Name: 'Urbania Luxury Bus', Category: 'Commercial Vehicle', Launch_Date: '2022-11-22', Discontinued_Date: 'N/A', Body_Type: 'Bus & Mini Bus', Official_Model_URL: 'https://www.forcemotors.com/urbania' },
-  { Model_ID: 'MOD112', Manufacturer_ID: 'MFG106', Model_Name: 'BharatBenz 2828C', Category: 'Commercial Vehicle', Launch_Date: '2021-03-10', Discontinued_Date: 'N/A', Body_Type: 'M&HCV Heavy Truck', Official_Model_URL: 'https://www.bharatbenz.com/2828c' },
-
-  // --- TWO-WHEELERS ---
-  { Model_ID: 'MOD201', Manufacturer_ID: 'MFG201', Model_Name: 'Splendor+ XTEC', Category: 'Two-Wheeler', Launch_Date: '2022-05-20', Discontinued_Date: 'N/A', Body_Type: 'Commuter Motorcycle', Official_Model_URL: 'https://www.heromotocorp.com/splendor-xtec' },
-  { Model_ID: 'MOD202', Manufacturer_ID: 'MFG201', Model_Name: 'Xpulse 200 4V Pro', Category: 'Two-Wheeler', Launch_Date: '2023-05-15', Discontinued_Date: 'N/A', Body_Type: 'Adventure Tourer', Official_Model_URL: 'https://www.heromotocorp.com/xpulse-200-4v' },
-  { Model_ID: 'MOD203', Manufacturer_ID: 'MFG201', Model_Name: 'Vida V1 Pro EV', Category: 'Two-Wheeler', Launch_Date: '2022-10-07', Discontinued_Date: 'N/A', Body_Type: 'Electric Scooter', Official_Model_URL: 'https://www.vidaworld.com/v1' },
-
-  { Model_ID: 'MOD204', Manufacturer_ID: 'MFG202', Model_Name: 'Activa 7G H-Smart', Category: 'Two-Wheeler', Launch_Date: '2024-01-23', Discontinued_Date: 'N/A', Body_Type: 'Scooter', Official_Model_URL: 'https://www.honda2wheelersindia.com/activa' },
-  { Model_ID: 'MOD205', Manufacturer_ID: 'MFG202', Model_Name: 'CB350 DLX Pro', Category: 'Two-Wheeler', Launch_Date: '2023-11-17', Discontinued_Date: 'N/A', Body_Type: 'Cruiser Motorcycle', Official_Model_URL: 'https://www.honda2wheelersindia.com/cb350' },
-
-  { Model_ID: 'MOD206', Manufacturer_ID: 'MFG203', Model_Name: 'Apache RTR 310', Category: 'Two-Wheeler', Launch_Date: '2023-09-06', Discontinued_Date: 'N/A', Body_Type: 'Sports Motorcycle', Official_Model_URL: 'https://www.tvsmotor.com/apache-rtr-310' },
-  { Model_ID: 'MOD207', Manufacturer_ID: 'MFG203', Model_Name: 'iQube ST 5.1 kWh', Category: 'Two-Wheeler', Launch_Date: '2024-05-14', Discontinued_Date: 'N/A', Body_Type: 'Electric Scooter', Official_Model_URL: 'https://www.tvsmotor.com/iqube' },
-
-  { Model_ID: 'MOD208', Manufacturer_ID: 'MFG204', Model_Name: 'Freedom 125 CNG', Category: 'Two-Wheeler', Launch_Date: '2024-07-05', Discontinued_Date: 'N/A', Body_Type: 'Commuter Motorcycle', Official_Model_URL: 'https://www.bajajauto.com/freedom-cng' },
-  { Model_ID: 'MOD209', Manufacturer_ID: 'MFG204', Model_Name: 'Pulsar NS200 UG', Category: 'Two-Wheeler', Launch_Date: '2024-02-28', Discontinued_Date: 'N/A', Body_Type: 'Sports Motorcycle', Official_Model_URL: 'https://www.bajajauto.com/pulsar-ns200' },
-  { Model_ID: 'MOD210', Manufacturer_ID: 'MFG204', Model_Name: 'Chetak 3201 EV', Category: 'Two-Wheeler', Launch_Date: '2024-08-01', Discontinued_Date: 'N/A', Body_Type: 'Electric Scooter', Official_Model_URL: 'https://www.chetak.com' },
-
-  { Model_ID: 'MOD211', Manufacturer_ID: 'MFG205', Model_Name: 'Himalayan 450', Category: 'Two-Wheeler', Launch_Date: '2023-11-24', Discontinued_Date: 'N/A', Body_Type: 'Adventure Tourer', Official_Model_URL: 'https://www.royalenfield.com/himalayan-450' },
-  { Model_ID: 'MOD212', Manufacturer_ID: 'MFG205', Model_Name: 'Classic 350 J-Series', Category: 'Two-Wheeler', Launch_Date: '2024-09-01', Discontinued_Date: 'N/A', Body_Type: 'Cruiser Motorcycle', Official_Model_URL: 'https://www.royalenfield.com/classic-350' },
-
-  { Model_ID: 'MOD213', Manufacturer_ID: 'MFG206', Model_Name: 'Ather 450X Apex', Category: 'Two-Wheeler', Launch_Date: '2024-01-06', Discontinued_Date: 'N/A', Body_Type: 'Electric Scooter', Official_Model_URL: 'https://www.atherenergy.com/450x-apex' },
-  { Model_ID: 'MOD214', Manufacturer_ID: 'MFG206', Model_Name: 'Ather Rizta Z', Category: 'Two-Wheeler', Launch_Date: '2024-04-06', Discontinued_Date: 'N/A', Body_Type: 'Electric Scooter', Official_Model_URL: 'https://www.atherenergy.com/rizta' },
-
-  { Model_ID: 'MOD215', Manufacturer_ID: 'MFG207', Model_Name: 'Ola S1 Pro Gen 2', Category: 'Two-Wheeler', Launch_Date: '2023-08-15', Discontinued_Date: 'N/A', Body_Type: 'Electric Scooter', Official_Model_URL: 'https://www.olaelectric.com/s1-pro' },
-  { Model_ID: 'MOD216', Manufacturer_ID: 'MFG208', Model_Name: 'YZF-R15 V4 M', Category: 'Two-Wheeler', Launch_Date: '2023-10-10', Discontinued_Date: 'N/A', Body_Type: 'Sports Motorcycle', Official_Model_URL: 'https://www.yamaha-motor-india.com/r15v4' }
-];
-
-export const INITIAL_VARIANTS: Variant[] = [
-  // --- PASSENGER VARIANTS ---
-  { Variant_ID: 'VAR001', Model_ID: 'MOD001', Variant_Name: 'LXi', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-  { Variant_ID: 'VAR002', Model_ID: 'MOD001', Variant_Name: 'VXi AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-  { Variant_ID: 'VAR003', Model_ID: 'MOD001', Variant_Name: 'ZXi+ Dual Tone', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-
-  { Variant_ID: 'VAR006', Model_ID: 'MOD002', Variant_Name: 'ZXi 1.5 AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-  { Variant_ID: 'VAR008', Model_ID: 'MOD003', Variant_Name: 'Alpha AllGrip EV', Fuel: 'Electric', Transmission: 'Automatic', Drive: 'AWD', Seats: 5, Engine: 'N/A', Battery: '61kWh', Status: 'Current', Source: 'Official Website' },
-
-  { Variant_ID: 'VAR010', Model_ID: 'MOD010', Variant_Name: 'Creative Petrol MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1199cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-  { Variant_ID: 'VAR012', Model_ID: 'MOD011', Variant_Name: 'Empowered + 55 EV', Fuel: 'Electric', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: 'N/A', Battery: '55kWh', Status: 'Current', Source: 'Official Brochure' },
-
-  { Variant_ID: 'VAR020', Model_ID: 'MOD020', Variant_Name: 'AX7 L Diesel AT AWD', Fuel: 'Diesel', Transmission: 'Automatic', Drive: 'AWD', Seats: 7, Engine: '2184cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-  { Variant_ID: 'VAR022', Model_ID: 'MOD022', Variant_Name: '79 kWh RWD EV', Fuel: 'Electric', Transmission: 'Automatic', Drive: 'RWD', Seats: 5, Engine: 'N/A', Battery: '79kWh', Status: 'Current', Source: 'Official Website' },
-
-  { Variant_ID: 'VAR030', Model_ID: 'MOD030', Variant_Name: 'SX (O) Turbo DCT', Fuel: 'Petrol', Transmission: 'DCT', Drive: 'FWD', Seats: 5, Engine: '1482cc', Battery: 'N/A', Status: 'Current', Source: 'Official Brochure' },
-  { Variant_ID: 'VAR040', Model_ID: 'MOD040', Variant_Name: 'ZX (O) Hybrid', Fuel: 'Hybrid', Transmission: 'e-CVT', Drive: 'FWD', Seats: 7, Engine: '1987cc', Battery: 'N/A', Status: 'Current', Source: 'Official Price List' },
-
-  // --- COMMERCIAL VARIANTS ---
-  { Variant_ID: 'VAR101', Model_ID: 'MOD101', Variant_Name: 'Ace EV Container', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: 'RWD', Seats: 2, Engine: 'N/A', Battery: '21.3kWh', Status: 'Current', Source: 'Commercial OEM Portal' },
-  { Variant_ID: 'VAR102', Model_ID: 'MOD102', Variant_Name: 'Intra V50 High Deck', Fuel: 'Diesel', Transmission: 'Manual', Drive: 'RWD', Seats: 2, Engine: '1496cc', Battery: 'N/A', Status: 'Current', Source: 'Commercial OEM Brochure' },
-  { Variant_ID: 'VAR103', Model_ID: 'MOD103', Variant_Name: 'Signa 2823.K 16 Cum', Fuel: 'Diesel', Transmission: 'Synchromesh 9-Speed', Drive: '6x4 Heavy', Seats: 3, Engine: '5600cc', Battery: 'N/A', Status: 'Current', Source: 'Tata Commercial Catalogue' },
-  { Variant_ID: 'VAR104', Model_ID: 'MOD104', Variant_Name: 'Starbus EV Low Floor', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '4x2 Heavy', Seats: 35, Engine: 'N/A', Battery: '250kWh', Status: 'Current', Source: 'Tata Bus Portal' },
-
-  { Variant_ID: 'VAR105', Model_ID: 'MOD105', Variant_Name: 'Bada Dost i4 Xlx', Fuel: 'Diesel', Transmission: 'Manual', Drive: 'RWD', Seats: 3, Engine: '1478cc', Battery: 'N/A', Status: 'Current', Source: 'Ashok Leyland Brochure' },
-  { Variant_ID: 'VAR106', Model_ID: 'MOD106', Variant_Name: 'AVTR 2820 6x4', Fuel: 'Diesel', Transmission: 'Synchromesh 6-Speed', Drive: '6x4 Heavy', Seats: 2, Engine: '5300cc', Battery: 'N/A', Status: 'Current', Source: 'Ashok Leyland Portal' },
-
-  { Variant_ID: 'VAR107', Model_ID: 'MOD107', Variant_Name: 'Pro 2049 CBC', Fuel: 'Diesel', Transmission: 'Manual', Drive: 'RWD', Seats: 3, Engine: '2000cc', Battery: 'N/A', Status: 'Current', Source: 'Eicher Trucks Catalogue' },
-  { Variant_ID: 'VAR108', Model_ID: 'MOD108', Variant_Name: 'Skyline Pro 3009', Fuel: 'Diesel', Transmission: 'Manual', Drive: '4x2 Heavy', Seats: 34, Engine: '3200cc', Battery: 'N/A', Status: 'Current', Source: 'Eicher Bus Spec Sheet' },
-
-  { Variant_ID: 'VAR109', Model_ID: 'MOD109', Variant_Name: 'Bolero Maxx HD 1.7T', Fuel: 'Diesel', Transmission: 'Manual', Drive: 'RWD', Seats: 3, Engine: '2523cc', Battery: 'N/A', Status: 'Current', Source: 'Mahindra Commercial Brochure' },
-  { Variant_ID: 'VAR110', Model_ID: 'MOD110', Variant_Name: 'Veero V2 Standard', Fuel: 'Diesel', Transmission: 'Manual', Drive: 'RWD', Seats: 3, Engine: '1493cc', Battery: 'N/A', Status: 'Current', Source: 'Mahindra Veero Launch Sheet' },
-
-  { Variant_ID: 'VAR111', Model_ID: 'MOD111', Variant_Name: 'Urbania 12 Seater Monocoque', Fuel: 'Diesel', Transmission: 'Manual', Drive: 'RWD', Seats: 12, Engine: '2596cc', Battery: 'N/A', Status: 'Current', Source: 'Force Motors Urbania Site' },
-  { Variant_ID: 'VAR112', Model_ID: 'MOD112', Variant_Name: '2828C Heavy Mining Tipper', Fuel: 'Diesel', Transmission: 'Synchromesh 9-Speed', Drive: '6x4 Heavy', Seats: 2, Engine: '6373cc', Battery: 'N/A', Status: 'Current', Source: 'BharatBenz Mining Series' },
-
-  // --- TWO-WHEELER VARIANTS ---
-  { Variant_ID: 'VAR201', Model_ID: 'MOD201', Variant_Name: 'Splendor+ XTEC i3S', Fuel: 'Petrol', Transmission: 'Sequential 4-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '97.2cc', Battery: 'N/A', Status: 'Current', Source: 'Hero MotoCorp Official' },
-  { Variant_ID: 'VAR202', Model_ID: 'MOD202', Variant_Name: 'Xpulse 200 4V Rally Edition', Fuel: 'Petrol', Transmission: 'Sequential 5-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '199.6cc', Battery: 'N/A', Status: 'Current', Source: 'Hero MotoCorp Brochure' },
-  { Variant_ID: 'VAR203', Model_ID: 'MOD203', Variant_Name: 'Vida V1 Pro Removable Battery', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '2WD (Belt Drive)', Seats: 2, Engine: 'N/A', Battery: '3.94kWh', Status: 'Current', Source: 'Vida World Website' },
-
-  { Variant_ID: 'VAR204', Model_ID: 'MOD204', Variant_Name: 'Activa 7G Keyless H-Smart', Fuel: 'Petrol', Transmission: 'CVT (Automatic)', Drive: '2WD (Belt Drive)', Seats: 2, Engine: '109.5cc', Battery: 'N/A', Status: 'Current', Source: 'Honda 2Wheelers Spec Sheet' },
-  { Variant_ID: 'VAR205', Model_ID: 'MOD205', Variant_Name: 'CB350 DLX Pro Chrome', Fuel: 'Petrol', Transmission: 'Sequential 5-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '348.36cc', Battery: 'N/A', Status: 'Current', Source: 'Honda BigWing Portal' },
-
-  { Variant_ID: 'VAR206', Model_ID: 'MOD206', Variant_Name: 'RTR 310 Dynamic Pro', Fuel: 'Petrol', Transmission: 'Sequential 6-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '312.12cc', Battery: 'N/A', Status: 'Current', Source: 'TVS Apache Official' },
-  { Variant_ID: 'VAR207', Model_ID: 'MOD207', Variant_Name: 'iQube ST 5.1 kWh TFT Display', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '2WD (Belt Drive)', Seats: 2, Engine: 'N/A', Battery: '5.1kWh', Status: 'Current', Source: 'TVS iQube Portal' },
-
-  { Variant_ID: 'VAR208', Model_ID: 'MOD208', Variant_Name: 'Freedom 125 Disc LED CNG', Fuel: 'CNG', Transmission: 'Sequential 5-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '125cc', Battery: 'N/A', Status: 'Current', Source: 'Bajaj CNG Brochure' },
-  { Variant_ID: 'VAR209', Model_ID: 'MOD209', Variant_Name: 'Pulsar NS200 USD Fork ABS', Fuel: 'Petrol', Transmission: 'Sequential 6-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '199.5cc', Battery: 'N/A', Status: 'Current', Source: 'Bajaj Pulsar Website' },
-  { Variant_ID: 'VAR210', Model_ID: 'MOD210', Variant_Name: 'Chetak 3201 Special Edition', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '2WD (Belt Drive)', Seats: 2, Engine: 'N/A', Battery: '3.2kWh', Status: 'Current', Source: 'Chetak Official Portal' },
-
-  { Variant_ID: 'VAR211', Model_ID: 'MOD211', Variant_Name: 'Himalayan 450 Kamet White Tubeless', Fuel: 'Petrol', Transmission: 'Sequential 6-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '452cc Sherpa', Battery: 'N/A', Status: 'Current', Source: 'Royal Enfield Spec Sheet' },
-  { Variant_ID: 'VAR212', Model_ID: 'MOD212', Variant_Name: 'Classic 350 Emerald Dual Channel', Fuel: 'Petrol', Transmission: 'Sequential 5-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '349cc J-Engine', Battery: 'N/A', Status: 'Current', Source: 'Royal Enfield Brochure' },
-
-  { Variant_ID: 'VAR213', Model_ID: 'MOD213', Variant_Name: '450X Apex Indium Blue Warp Mode', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '2WD (Belt Drive)', Seats: 2, Engine: 'N/A', Battery: '3.7kWh', Status: 'Current', Source: 'Ather Energy Site' },
-  { Variant_ID: 'VAR214', Model_ID: 'MOD214', Variant_Name: 'Rizta Z 3.7 kWh Family Scooter', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '2WD (Belt Drive)', Seats: 2, Engine: 'N/A', Battery: '3.7kWh', Status: 'Current', Source: 'Ather Energy Site' },
-
-  { Variant_ID: 'VAR215', Model_ID: 'MOD215', Variant_Name: 'S1 Pro Gen 2 4kWh', Fuel: 'Electric', Transmission: 'Direct Drive', Drive: '2WD (Belt Drive)', Seats: 2, Engine: 'N/A', Battery: '4.0kWh', Status: 'Current', Source: 'Ola Electric Portal' },
-  { Variant_ID: 'VAR216', Model_ID: 'MOD216', Variant_Name: 'YZF-R15 V4 Monster Energy Edition', Fuel: 'Petrol', Transmission: 'Sequential 6-Speed', Drive: '2WD (Rear Chain)', Seats: 2, Engine: '155cc VVA', Battery: 'N/A', Status: 'Current', Source: 'Yamaha Motor India' }
-];
-
-export const INITIAL_SPECIFICATIONS: Specification[] = [
+export const INITIAL_SPECIFICATIONS: Specification[] = [];
+/*
   // Passenger ICE & EVs
   { 
     Variant_ID: 'VAR001', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 920, Ground_Clearance_mm: 163, Tyres: '165/80 R14',
@@ -464,33 +352,10 @@ export const INITIAL_SPECIFICATIONS: Specification[] = [
     Major_Assemblies: '3.7 kWh Battery Unit, Large Underseat Storage Bay, Mid-Drive Motor, Mono-shock Rear Suspension',
     High_Value_Parts: '3.7 kWh Battery Pack, Large Underseat Shell, Motor Inverter Module, LED Headlamp',
     Known_Salvage_Demand: 'High (Family Scooter Chassis & Battery Module)'
-  },
-  { 
-    Variant_ID: 'VAR215', Power_PS: 14.7, Torque_Nm: 58.0, Fuel_Tank_L: 'N/A', Kerb_Weight_kg: 116, Ground_Clearance_mm: 160, Tyres: '110/70-12 Tubeless', Seat_Height_mm: 792,
-    Engine_Type: 'Hyperdrive Mid-Drive PMSM Electric Motor', Gearbox: 'Direct Belt Transmission', Airbags_Count: 0,
-    Battery_Position: 'Under Floorboard Unibody Enclosure (4.0 kWh LFP Pack)', Motor_Position: 'Mid-Frame Mounted Traction Motor', Typical_Scrap_Weight_kg: 88,
-    Major_Assemblies: '4.0 kWh Battery Unit, Mid-Drive Motor, Monocoque Frame, 7-inch Touch Screen',
-    High_Value_Parts: '4.0 kWh Battery Modules, Hyperdrive Motor, 7-inch Touchscreen, Inverted Front Fork',
-    Known_Salvage_Demand: 'Very High (High Capacity 4kWh Battery Cells & Touch Screen)'
-  },
-  { 
-    Variant_ID: 'VAR216', Power_PS: 18.4, Torque_Nm: 14.2, Fuel_Tank_L: 11, Kerb_Weight_kg: 141, Ground_Clearance_mm: 170, Tyres: '100/80-17 (F), 140/70-R17 (R)', Seat_Height_mm: 815,
-    Engine_Type: '155cc Single Cylinder Liquid-Cooled SOHC VVA 4-Valve Engine', Gearbox: 'Sequential 6-Speed with Assist & Slipper Clutch', Airbags_Count: 0,
-    Battery_Position: 'Under Seat (12V 4.0Ah VRLA)', Motor_Position: 'N/A (Chain Drive)', Typical_Scrap_Weight_kg: 120,
-    Major_Assemblies: '155cc VVA Engine, 6-Speed Gearbox, Deltabox Frame, Aluminum Swingarm, USD Front Forks',
-    High_Value_Parts: 'Quickshifter Unit, USD Front Suspension, Deltabox Frame, Racing Body Fairings, VVA Head',
-    Known_Salvage_Demand: 'Extremely High (Deltabox Frame, USD Suspension & VVA Engine Components)'
   }
-];
+*/
 
-export const INITIAL_IMAGES: VehicleImage[] = [
-  { Image_ID: 'IMG001', Variant_ID: 'VAR001', Image_Type: 'Exterior_Front', Image_URL: 'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=800&q=80' },
-  { Image_ID: 'IMG002', Variant_ID: 'VAR008', Image_Type: 'Exterior_Hero', Image_URL: 'https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&w=800&q=80' },
-  { Image_ID: 'IMG101', Variant_ID: 'VAR101', Image_Type: 'Side_Profile', Image_URL: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=800&q=80' },
-  { Image_ID: 'IMG103', Variant_ID: 'VAR103', Image_Type: 'Exterior_Profile', Image_URL: 'https://images.unsplash.com/photo-1586191582150-48e02c61172a?auto=format&fit=crop&w=800&q=80' },
-  { Image_ID: 'IMG202', Variant_ID: 'VAR202', Image_Type: 'Side_Profile', Image_URL: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80' },
-  { Image_ID: 'IMG211', Variant_ID: 'VAR211', Image_Type: 'Exterior_Hero', Image_URL: 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=800&q=80' }
-];
+export const INITIAL_IMAGES: VehicleImage[] = [];
 
 export function getFlatVehicleRecords(
   manufacturers: Manufacturer[] = INITIAL_MANUFACTURERS,

@@ -53,7 +53,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   onOpenAdminAuthModal
 }) => {
   // Module B state: Commodity River Feeds
-  const [commodityFeeds, setCommodityFeeds] = useState<CommodityRiverFeed[]>(INITIAL_COMMODITY_FEEDS);
+  const [commodityFeeds, setCommodityFeeds] = useState<CommodityRiverFeed[]>([]);
   
   // Module C state: Valuation Recipe Archetypes
   const [archetypeRecipes, setArchetypeRecipes] = useState<MaterialArchetypeRecipe[]>(INITIAL_MATERIAL_ARCHETYPES);
@@ -61,11 +61,11 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   const [tempRecipeForm, setTempRecipeForm] = useState<Partial<MaterialArchetypeRecipe>>({});
 
   // Selected variant for "The Daily Tea" Concoction Calculation
-  const [selectedVariantId, setSelectedVariantId] = useState<string>(records[0]?.Variant_ID || 'VAR_SWIFT_ZXI_PLUS');
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(records[0]?.Variant_ID || '');
 
   // Module D state: History & Alerts
-  const [valuationHistory, setValuationHistory] = useState<ValuationHistoryRecord[]>(INITIAL_VALUATION_HISTORY);
-  const [systemAlerts, setSystemAlerts] = useState<SystemAlertRecord[]>(INITIAL_SYSTEM_ALERTS);
+  const [valuationHistory, setValuationHistory] = useState<ValuationHistoryRecord[]>([]);
+  const [systemAlerts, setSystemAlerts] = useState<SystemAlertRecord[]>([]);
 
   // Scraper & Ingestion Simulation States
   const [isModuleAScanning, setIsModuleAScanning] = useState<boolean>(false);
@@ -80,18 +80,31 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
     let isMounted = true;
     const fetchRiverData = async () => {
       try {
+        const safeFetchJson = async (url: string) => {
+          try {
+            const r = await fetch(url);
+            if (!r.ok) return null;
+            const contentType = r.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+              return await r.json();
+            }
+            return null;
+          } catch {
+            return null;
+          }
+        };
+
         const [feedsRes, histRes] = await Promise.all([
-          fetch('/api/v1/export/river-feed').then(r => r.ok ? r.json() : null),
-          fetch('/api/v1/export/valuation-history').then(r => r.ok ? r.json() : null),
+          safeFetchJson('/api/v1/export/river-feed'),
+          safeFetchJson('/api/v1/export/valuation-history'),
         ]);
 
         if (isMounted) {
-          if (feedsRes?.feeds && feedsRes.feeds.length > 0) {
-            setCommodityFeeds(feedsRes.feeds);
-          }
-          if (histRes?.history && histRes.history.length > 0) {
-            setValuationHistory(histRes.history);
-          }
+          const feedList = feedsRes?.data || feedsRes?.feeds || [];
+          const histList = histRes?.data || histRes?.history || [];
+
+          setCommodityFeeds(feedList.length > 0 ? feedList : INITIAL_COMMODITY_FEEDS);
+          setValuationHistory(histList);
         }
       } catch (err) {
         console.error('Failed to load live river/valuation data:', err);

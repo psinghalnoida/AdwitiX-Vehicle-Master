@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, ShieldCheck, Download, Search, Sparkles, Layers, GitFork, Scale, FileText, PlusCircle, BrainCircuit, Lock, Unlock, UserCheck, Waves, Award } from 'lucide-react';
+import { Database, ShieldCheck, Download, Search, Sparkles, Layers, GitFork, Scale, FileText, PlusCircle, BrainCircuit, Lock, Unlock, UserCheck, Waves, Award, Activity } from 'lucide-react';
 import { ActiveTab } from '../types';
 
 interface HeaderProps {
@@ -13,6 +13,10 @@ interface HeaderProps {
   variantCount: number;
   isAdminAuthenticated: boolean;
   onOpenAdminAuthModal: () => void;
+  onOpenDiagnosticsModal: () => void;
+  isFetchingData?: boolean;
+  lastFetchTime?: Date | null;
+  onTriggerFetch?: () => Promise<void>;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -25,7 +29,11 @@ export const Header: React.FC<HeaderProps> = ({
   modelCount,
   variantCount,
   isAdminAuthenticated,
-  onOpenAdminAuthModal
+  onOpenAdminAuthModal,
+  onOpenDiagnosticsModal,
+  isFetchingData = false,
+  lastFetchTime,
+  onTriggerFetch,
 }) => {
   return (
     <header className="bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-40 shadow-xl">
@@ -116,6 +124,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <PlusCircle className="w-4 h-4" />
               <span>Add Record</span>
+            </button>
+
+            {/* System Diagnostics Modal Button */}
+            <button
+              onClick={onOpenDiagnosticsModal}
+              className="flex items-center space-x-1.5 text-xs px-3 py-2 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 border border-blue-500/40 text-blue-300 transition shrink-0 shadow-sm"
+              id="header-diagnostics-btn"
+              title="Verify MySQL Database Connection & Latency (103.25.128.136:3306)"
+            >
+              <Activity className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
+              <span className="hidden sm:inline">DB Diagnostics</span>
             </button>
 
             {/* Admin Key Gate Button */}
@@ -257,6 +276,28 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="bg-amber-400 text-slate-950 text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full">
               AI
             </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('audit_ledger')}
+            className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap border relative ${
+              activeTab === 'audit_ledger'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-400 shadow-md shadow-blue-600/40'
+                : 'bg-slate-800/90 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white'
+            }`}
+            id="tab-audit-ledger"
+          >
+            <Activity className={`w-4 h-4 ${isFetchingData ? 'text-blue-400 animate-spin' : 'text-emerald-400'}`} />
+            <span>Data & Sync Ledger</span>
+            {isFetchingData ? (
+              <span className="bg-blue-500 text-white text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full font-mono animate-pulse">
+                Syncing
+              </span>
+            ) : (
+              <span className="bg-emerald-500 text-slate-950 text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full font-mono">
+                Live
+              </span>
+            )}
           </button>
         </div>
       </div>

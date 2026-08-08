@@ -30,6 +30,7 @@ import { motion, AnimatePresence } from 'motion/react';
 
 interface ResearchEngineProps {
   onIngestRecord: (record: FlatVehicleRecord) => void;
+  onRefreshFromDb?: () => void;
   existingRecordsCount: number;
   isAdminAuthenticated: boolean;
   onOpenAdminAuthModal: () => void;
@@ -92,6 +93,7 @@ const PRESET_QUERIES = [
 
 export const ResearchEngine: React.FC<ResearchEngineProps> = ({
   onIngestRecord,
+  onRefreshFromDb,
   existingRecordsCount,
   isAdminAuthenticated,
   onOpenAdminAuthModal
@@ -195,7 +197,18 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
       });
       const data = await res.json();
       if (data.success && data.report) {
-        setScanReport(data.report);
+        setScanReport(prev => ({
+          scheduledTime: data.report.scheduledTime || prev?.scheduledTime || '06:00 AM IST',
+          executedAt: data.report.executedAt || prev?.executedAt || new Date().toISOString(),
+          status: data.report.status || prev?.status || 'Completed',
+          scannedOEMsCount: data.report.scannedOEMsCount ?? prev?.scannedOEMsCount ?? 38,
+          newEntrantsDiscovered: data.report.newEntrantsDiscovered || prev?.newEntrantsDiscovered || [],
+          differentialUpdates: data.report.differentialUpdates || prev?.differentialUpdates || [],
+          obsoleteFrozenEntities: data.report.obsoleteFrozenEntities || prev?.obsoleteFrozenEntities || [],
+        }));
+      }
+      if (onRefreshFromDb) {
+        onRefreshFromDb();
       }
     } catch (e) {
       console.error('Daily scan error:', e);
@@ -693,17 +706,17 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
 
                 <div className="bg-slate-900/90 p-3 rounded-lg border border-emerald-800/60">
                   <span className="text-[10px] text-emerald-400 font-bold uppercase block mb-0.5">Newly Discovered Entrants</span>
-                  <span className="text-lg font-extrabold text-emerald-300">+{scanReport.newEntrantsDiscovered.length} New Businesses</span>
+                  <span className="text-lg font-extrabold text-emerald-300">+{scanReport.newEntrantsDiscovered?.length || 0} New Businesses</span>
                 </div>
 
                 <div className="bg-slate-900/90 p-3 rounded-lg border border-blue-800/60">
                   <span className="text-[10px] text-blue-400 font-bold uppercase block mb-0.5">Model Spec Delta Updates</span>
-                  <span className="text-lg font-extrabold text-blue-300">{scanReport.differentialUpdates.length} Updated Only</span>
+                  <span className="text-lg font-extrabold text-blue-300">{scanReport.differentialUpdates?.length || 0} Updated Only</span>
                 </div>
 
                 <div className="bg-slate-900/90 p-3 rounded-lg border border-amber-800/60">
                   <span className="text-[10px] text-amber-400 font-bold uppercase block mb-0.5">Obsolete & Frozen Entities</span>
-                  <span className="text-lg font-extrabold text-amber-300">{scanReport.obsoleteFrozenEntities.length} Frozen Data</span>
+                  <span className="text-lg font-extrabold text-amber-300">{scanReport.obsoleteFrozenEntities?.length || 0} Frozen Data</span>
                 </div>
               </div>
 
@@ -723,7 +736,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    {scanReport.newEntrantsDiscovered.map((ent, i) => (
+                    {(scanReport.newEntrantsDiscovered || []).map((ent, i) => (
                       <div key={i} className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs flex items-center justify-between">
                         <div>
                           <div className="font-extrabold text-white flex items-center space-x-2">
@@ -788,7 +801,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    {scanReport.obsoleteFrozenEntities.map((obs, i) => (
+                    {(scanReport.obsoleteFrozenEntities || []).map((obs, i) => (
                       <div key={i} className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="font-extrabold text-white">{obs.Manufacturer} • {obs.Model}</span>
