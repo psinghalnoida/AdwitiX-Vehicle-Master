@@ -3,29 +3,34 @@ import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
-import { 
-  INITIAL_MANUFACTURERS, 
-  INITIAL_MODELS, 
-  INITIAL_VARIANTS, 
-  INITIAL_SPECIFICATIONS, 
-  INITIAL_IMAGES, 
-  getFlatVehicleRecords 
+import {
+  INITIAL_MANUFACTURERS,
+  INITIAL_MODELS,
+  INITIAL_VARIANTS,
+  INITIAL_SPECIFICATIONS,
+  INITIAL_IMAGES,
+  getFlatVehicleRecords
 } from './src/data/vehicleData';
-import { 
-  INITIAL_COMMODITY_FEEDS, 
-  INITIAL_VALUATION_HISTORY 
+import {
+  INITIAL_COMMODITY_FEEDS,
+  INITIAL_VALUATION_HISTORY
 } from './src/data/riverData';
-import { 
-  Manufacturer, 
-  VehicleModel, 
-  Variant, 
-  Specification, 
-  FlatVehicleRecord, 
-  CommodityRiverFeed, 
-  ValuationHistoryRecord 
+import {
+  Manufacturer,
+  VehicleModel,
+  Variant,
+  Specification,
+  FlatVehicleRecord,
+  CommodityRiverFeed,
+  ValuationHistoryRecord
 } from './src/types';
+import { isDbEnabled } from './src/db';
+import * as repo from './src/repository';
 
-// Live Server In-Memory Data Store (Synchronized across all API routes)
+// Live Server In-Memory Data Store — used only as a fallback when no MySQL
+// database is configured (DB_HOST unset). When DB_HOST is set, every route
+// below reads/writes real persistent data via src/repository.ts instead, and
+// this in-memory store is never populated or touched.
 let liveManufacturers: Manufacturer[] = [...INITIAL_MANUFACTURERS];
 let liveModels: VehicleModel[] = [...INITIAL_MODELS];
 let liveVariants: Variant[] = [...INITIAL_VARIANTS];
@@ -37,7 +42,11 @@ let customAddedFlatRecords: FlatVehicleRecord[] = [];
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
+
+  console.log(isDbEnabled()
+    ? `[ADWITIX] MySQL persistence ENABLED (DB_HOST=${process.env.DB_HOST})`
+    : '[ADWITIX] MySQL persistence DISABLED (no DB_HOST) — using in-memory seed data, resets on restart.');
 
   app.use(express.json({ limit: '10mb' }));
 
@@ -59,6 +68,7 @@ async function startServer() {
     res.json({
       status: 'ok',
       hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+      dbEnabled: isDbEnabled(),
       timestamp: new Date().toISOString(),
     });
   });
@@ -206,6 +216,13 @@ Conduct automated research and return:
   });
 
   // Daily Automated OEM Differential Scan Scheduler API
+  // NOTE: this endpoint still returns a hardcoded illustrative report — it is
+  // NOT the real pipeline. The actual daily extraction now runs as a
+  // scheduled GitHub Actions workflow (.github/workflows/daily-extract.yml)
+  // executing scripts/dailyExtract.ts, which really fetches sources, calls
+  // Gemini, and writes to MySQL. This UI-triggered mock is left in place only
+  // so the existing "Run Daily Scan Now" button in ResearchEngine.tsx keeps
+  // working as a visual preview; it does not touch the real database.
   app.post('/api/scheduler/daily-scan', async (req, res) => {
     const { scheduledTime = '06:00 AM IST', targetOEMs = [] } = req.body;
 
@@ -279,28 +296,62 @@ Conduct automated research and return:
   // =========================================================================
 
   // Live Relational Entities APIs
-  app.get('/api/v1/manufacturers', (req, res) => {
-    return res.json({ success: true, count: liveManufacturers.length, data: liveManufacturers });
+  app.get('/api/v1/manufacturers', async (req, res) => {
+    try {
+      const data = isDbEnabled() ? await repo.getManufacturers() : liveManufacturers;
+      return res.json({ success: true, count: data.length, data });
+    } catch (err: any) {
+      console.error('Failed to load manufacturers:', err);
+      return res.status(500).json({ error: 'Failed to load manufacturers.', details: err.message });
+    }
   });
 
-  app.get('/api/v1/models', (req, res) => {
-    return res.json({ success: true, count: liveModels.length, data: liveModels });
+  app.get('/api/v1/models', async (req, res) => {
+    try {
+      const data = isDbEnabled() ? await repo.getModels() : liveModels;
+      return res.json({ success: true, count: data.length, data });
+    } catch (err: any) {
+      console.error('Failed to load models:', err);
+      return res.status(500).json({ error: 'Failed to load models.', details: err.message });
+    }
   });
 
-  app.get('/api/v1/variants', (req, res) => {
-    return res.json({ success: true, count: liveVariants.length, data: liveVariants });
+  app.get('/api/v1/variants', async (req, res) => {
+    try {
+      const data = isDbEnabled() ? await repo.getVariants() : liveVariants;
+      return res.json({ success: true, count: data.length, data });
+    } catch (err: any) {
+      console.error('Failed to load variants:', err);
+      return res.status(500).json({ error: 'Failed to load variants.', details: err.message });
+    }
   });
 
-  app.get('/api/v1/specifications', (req, res) => {
-    return res.json({ success: true, count: liveSpecifications.length, data: liveSpecifications });
+  app.get('/api/v1/specifications', async (req, res) => {
+    try {
+      const data = isDbEnabled() ? await repo.getSpecifications() : liveSpecifications;
+      return res.json({ success: true, count: data.length, data });
+    } catch (err: any) {
+      console.error('Failed to load specifications:', err);
+      return res.status(500).json({ error: 'Failed to load specifications.', details: err.message });
+    }
   });
 
   // 1. Export Vehicle Master Specification Data (JSON/CSV) - Live Connected
-  app.get('/api/v1/export/master-data', (req, res) => {
+  app.get('/api/v1/export/master-data', async (req, res) => {
     const { category, manufacturer, format = 'json' } = req.query;
 
-    const baseRecords = getFlatVehicleRecords(liveManufacturers, liveModels, liveVariants, liveSpecifications);
-    const masterRecords = [...baseRecords, ...customAddedFlatRecords];
+    let masterRecords: FlatVehicleRecord[];
+    try {
+      if (isDbEnabled()) {
+        masterRecords = await repo.getFlatMasterRecords();
+      } else {
+        const baseRecords = getFlatVehicleRecords(liveManufacturers, liveModels, liveVariants, liveSpecifications);
+        masterRecords = [...baseRecords, ...customAddedFlatRecords];
+      }
+    } catch (err: any) {
+      console.error('Failed to load master data:', err);
+      return res.status(500).json({ error: 'Failed to load master data.', details: err.message });
+    }
 
     let filtered = masterRecords;
 
@@ -315,10 +366,10 @@ Conduct automated research and return:
     if (format === 'csv') {
       if (filtered.length === 0) return res.send('');
       const headers = Object.keys(filtered[0]).join(',');
-      const rows = filtered.map(r => 
+      const rows = filtered.map(r =>
         Object.values(r).map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')
       ).join('\n');
-      
+
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="adwitix_vehicle_master.csv"');
       return res.send(`${headers}\n${rows}`);
@@ -333,10 +384,20 @@ Conduct automated research and return:
   });
 
   // Post new record live to backend
-  app.post('/api/v1/records', (req, res) => {
+  app.post('/api/v1/records', async (req, res) => {
     const record: FlatVehicleRecord = req.body;
     if (!record || !record.Manufacturer || !record.Model || !record.Variant) {
       return res.status(400).json({ error: 'Manufacturer, Model, and Variant are required.' });
+    }
+
+    if (isDbEnabled()) {
+      try {
+        const { variantId } = await repo.upsertFlatRecord(record);
+        return res.json({ success: true, message: 'Record saved successfully to MySQL database.', record: { ...record, Variant_ID: variantId } });
+      } catch (err: any) {
+        console.error('Failed to upsert record to MySQL:', err);
+        return res.status(500).json({ error: 'Failed to save record to database.', details: err.message });
+      }
     }
 
     customAddedFlatRecords.unshift(record);
@@ -414,10 +475,16 @@ Conduct automated research and return:
   });
 
   // 2. Export Daily Commodity River Scrap & PGM Market Feeds - Live Connected
-  app.get('/api/v1/export/river-feed', (req, res) => {
+  app.get('/api/v1/export/river-feed', async (req, res) => {
     const { category, format = 'json' } = req.query;
 
-    let filtered = liveCommodityFeeds;
+    let filtered: CommodityRiverFeed[];
+    try {
+      filtered = isDbEnabled() ? await repo.getRiverFeeds() : liveCommodityFeeds;
+    } catch (err: any) {
+      console.error('Failed to load river feeds:', err);
+      return res.status(500).json({ error: 'Failed to load river feeds.', details: err.message });
+    }
     if (category && typeof category === 'string' && category !== 'All') {
       filtered = filtered.filter(f => f.category.toLowerCase() === category.toLowerCase());
     }
@@ -440,22 +507,39 @@ Conduct automated research and return:
   });
 
   // Post / Update River Feeds Live
-  app.post('/api/v1/river-feed', (req, res) => {
+  app.post('/api/v1/river-feed', async (req, res) => {
     const { feeds } = req.body;
-    if (Array.isArray(feeds) && feeds.length > 0) {
-      liveCommodityFeeds = feeds;
-      return res.json({ success: true, count: liveCommodityFeeds.length, message: 'River feeds updated live on server.' });
+    if (!Array.isArray(feeds) || feeds.length === 0) {
+      return res.status(400).json({ error: 'Valid feeds array is required.' });
     }
-    return res.status(400).json({ error: 'Valid feeds array is required.' });
+
+    if (isDbEnabled()) {
+      try {
+        await repo.replaceRiverFeeds(feeds);
+        return res.json({ success: true, count: feeds.length, message: 'River feeds updated in MySQL database.' });
+      } catch (err: any) {
+        console.error('Failed to update river feeds in MySQL:', err);
+        return res.status(500).json({ error: 'Failed to update river feeds.', details: err.message });
+      }
+    }
+
+    liveCommodityFeeds = feeds;
+    return res.json({ success: true, count: liveCommodityFeeds.length, message: 'River feeds updated live on server.' });
   });
 
   // 3. Export Historical Recovery Valuations - Live Connected
-  app.get('/api/v1/export/valuation-history', (req, res) => {
+  app.get('/api/v1/export/valuation-history', async (req, res) => {
     const { variant_id, format = 'json' } = req.query;
+    const vId = typeof variant_id === 'string' ? variant_id : undefined;
 
-    let historyRecords = liveValuationHistory;
-    if (variant_id && typeof variant_id === 'string') {
-      historyRecords = historyRecords.filter(h => h.variant_id === variant_id);
+    let historyRecords: ValuationHistoryRecord[];
+    try {
+      historyRecords = isDbEnabled()
+        ? await repo.getValuationHistory(vId)
+        : liveValuationHistory.filter(h => !vId || h.variant_id === vId);
+    } catch (err: any) {
+      console.error('Failed to load valuation history:', err);
+      return res.status(500).json({ error: 'Failed to load valuation history.', details: err.message });
     }
 
     if (format === 'csv') {
@@ -475,17 +559,27 @@ Conduct automated research and return:
   });
 
   // Post / Register new valuation certificate live
-  app.post('/api/v1/export/valuation-history', (req, res) => {
+  app.post('/api/v1/export/valuation-history', async (req, res) => {
     const newHistoryRecord: ValuationHistoryRecord = req.body;
     if (!newHistoryRecord || !newHistoryRecord.variant_name) {
       return res.status(400).json({ error: 'Valuation history record data required.' });
     }
-    
+
     if (!newHistoryRecord.history_id) {
       newHistoryRecord.history_id = `VAL_HIST_${Date.now().toString().slice(-6)}`;
     }
     if (!newHistoryRecord.date_timestamp) {
       newHistoryRecord.date_timestamp = new Date().toISOString();
+    }
+
+    if (isDbEnabled()) {
+      try {
+        await repo.insertValuationHistory(newHistoryRecord);
+        return res.json({ success: true, record: newHistoryRecord, message: 'Valuation certificate registered in MySQL database.' });
+      } catch (err: any) {
+        console.error('Failed to insert valuation history to MySQL:', err);
+        return res.status(500).json({ error: 'Failed to register valuation certificate.', details: err.message });
+      }
     }
 
     liveValuationHistory.unshift(newHistoryRecord);

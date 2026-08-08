@@ -1,0 +1,32 @@
+name: db-init
+
+# One-time (but safely re-runnable) database schema initializer.
+# Trigger manually from the Actions tab after adding the DB_* repository
+# secrets (Settings -> Secrets and variables -> Actions):
+#   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+# DB_SSL_CA is optional (PEM contents of your MySQL host's CA certificate).
+on:
+  workflow_dispatch: {}
+
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Apply schema_mysql.sql to the configured database
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_SSL_CA: ${{ secrets.DB_SSL_CA }}
+        run: bun run db:init

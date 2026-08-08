@@ -103,6 +103,53 @@ npm start
 
 ---
 
+## 🗄️ Real Data Pipeline Setup (MySQL + Daily AI Extraction)
+
+By default (no `DB_HOST` set), the app runs entirely on the bundled in-memory
+sample dataset in `src/data/` — fine for trying out the UI, but nothing
+persists across restarts and nothing is real. To enable real, persistent,
+automatically-refreshed data:
+
+### 1. Provision a MySQL database
+Any MySQL 8.0+/MariaDB-compatible host works (Aiven, PlanetScale, Cloud SQL,
+RDS, or a self-hosted instance). Add its connection details to `.env`
+(see `.env.example`): `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`.
+
+### 2. Initialize the schema
+```bash
+npm run db:init
+```
+This applies `schema_mysql.sql` (tables, seed rows, analytics views) to your
+database. Safe to re-run — every statement is idempotent.
+
+### 3. Enable AI-powered extraction
+Set `GEMINI_API_KEY` in `.env` (see above for how to get one). With it set,
+`/api/research` returns real Gemini output instead of a template fallback,
+and the daily extraction script (below) can actually parse pages.
+
+### 4. Run the daily extraction pipeline
+```bash
+npm run extract:daily
+```
+Fetches each source in `scripts/extractionTargets.ts`, skips ones unchanged
+since the last run (content-hash comparison, stored in `extraction_sources`),
+and parses changed ones with Gemini into the database. This is the real
+implementation behind what used to be a hardcoded "Daily Scan" mock.
+
+### 5. Automate it with GitHub Actions
+Two workflows are included under `.github/workflows/`:
+- **`db-init.yml`** — manual-only (`workflow_dispatch`), re-runs step 2 against your hosted DB.
+- **`daily-extract.yml`** — runs step 4 automatically every day at 06:00 IST, and can also be triggered manually.
+
+Add these as **repository secrets** (Settings → Secrets and variables →
+Actions → New repository secret) so the workflows can reach your database and
+Gemini: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
+`GEMINI_API_KEY` (and `DB_SSL_CA` if your host requires certificate
+verification). Never commit these values — secrets, not repo files, are the
+only place they should live.
+
+---
+
 ## 🐙 Pushing to GitHub (`psinghalnoida/AdwitiX-Vehicle-Master`)
 
 To push your local code changes to the GitHub repository:
