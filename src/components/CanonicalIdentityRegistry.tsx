@@ -206,7 +206,7 @@ export const CanonicalIdentityRegistry: React.FC<CanonicalIdentityRegistryProps>
             </thead>
             <tbody className="divide-y divide-slate-800 bg-slate-900/50">
               {filteredCanonical.map((item, idx) => (
-                <tr key={`${item.canonical_vehicle_id}_${item.variant_id || idx}`} className="hover:bg-slate-800/60 transition">
+                <tr key={`${item.canonical_vehicle_id}_${item.variant_id || 'v'}_${idx}`} className="hover:bg-slate-800/60 transition">
                   <td className="p-3 font-mono font-bold text-blue-400 whitespace-nowrap">
                     {item.canonical_vehicle_id}
                   </td>

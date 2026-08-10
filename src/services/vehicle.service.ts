@@ -89,6 +89,8 @@ export class VehicleService {
         Typical_Scrap_Weight_kg: spec?.typical_scrap_weight_kg || 1000,
         Status: v.status,
         Official_Model_URL: mod.official_model_url,
+        Source: v.source || 'Prisma Database',
+        Source_Confidence: (v.source_confidence as any) || 'OEM_OFFICIAL',
         Major_Assemblies: spec?.major_assemblies || 'N/A',
         High_Value_Parts: spec?.high_value_parts || 'N/A',
         Known_Salvage_Demand: spec?.known_salvage_demand || 'Medium',
@@ -150,6 +152,7 @@ export class VehicleService {
       Status: v.status,
       Official_Model_URL: v.model.official_model_url,
       Source: v.source || 'Prisma Database',
+      Source_Confidence: (v.source_confidence as any) || 'OEM_OFFICIAL',
     }));
   }
 
@@ -185,6 +188,8 @@ export class VehicleService {
     torque_nm?: string;
     official_model_url?: string;
     typical_scrap_weight_kg?: number;
+    source?: string;
+    source_confidence?: string;
   }) {
     const mfgId = `MFG_CUST_${record.manufacturer.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
     const modelId = `MOD_CUST_${record.model.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
@@ -228,7 +233,8 @@ export class VehicleService {
       engine_cc: record.engine_cc || 'N/A',
       battery_capacity_kwh: record.battery_capacity_kwh || 'N/A',
       status: 'Current',
-      source: 'Adwitix Research API Persistence',
+      source: record.source || 'Adwitix Research API Persistence',
+      source_confidence: record.source_confidence || 'OEM_OFFICIAL',
       specifications: {
         power_ps: record.power_ps || 'N/A',
         torque_nm: record.torque_nm || 'N/A',

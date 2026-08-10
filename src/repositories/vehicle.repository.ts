@@ -74,7 +74,9 @@ export class VehicleRepository {
       for (const v of INITIAL_VARIANTS) {
         await prisma.vehicleVariant.upsert({
           where: { variant_id: v.Variant_ID },
-          update: {},
+          update: {
+            source_confidence: v.Source_Confidence || 'OEM_OFFICIAL',
+          },
           create: {
             variant_id: v.Variant_ID,
             model_id: v.Model_ID,
@@ -87,6 +89,7 @@ export class VehicleRepository {
             battery_capacity_kwh: v.Battery || null,
             status: v.Status || 'Current',
             source: v.Source || null,
+            source_confidence: v.Source_Confidence || 'OEM_OFFICIAL',
           },
         });
       }
@@ -308,7 +311,7 @@ export class VehicleRepository {
           manufacturer_id: data.manufacturer_id,
           manufacturer_name: data.manufacturer_name,
           website: data.website,
-          country: data.country || 'India',
+          country: data.country || 'Global',
           category: data.category,
           oem_status: data.oem_status || 'Active Operational',
         },
@@ -319,7 +322,7 @@ export class VehicleRepository {
         manufacturer_id: data.manufacturer_id,
         manufacturer_name: data.manufacturer_name,
         website: data.website,
-        country: data.country || 'India',
+        country: data.country || 'Global',
         category: data.category,
         oem_status: data.oem_status || 'Active Operational',
         created_at: new Date(),
@@ -433,6 +436,7 @@ export class VehicleRepository {
     battery_capacity_kwh?: string;
     status?: string;
     source?: string;
+    source_confidence?: string;
     specifications?: {
       power_ps?: string;
       torque_nm?: string;
@@ -445,60 +449,118 @@ export class VehicleRepository {
     };
   }) {
     try {
-      await prisma.vehicleVariant.upsert({
+      const CONFIDENCE_RANK: Record<string, number> = {
+        'OEM_OFFICIAL': 3,
+        'THIRD_PARTY_SCRAPER': 2,
+        'UNVERIFIED_SOURCE': 1,
+      };
+
+      const incomingConfidence = data.source_confidence || 'OEM_OFFICIAL';
+      const incomingRank = CONFIDENCE_RANK[incomingConfidence] || 1;
+
+      // Check for existing record reconciliation
+      const existing = await prisma.vehicleVariant.findUnique({
         where: { variant_id: data.variant_id },
-        update: {
-          model_id: data.model_id,
-          variant_name: data.variant_name,
-          fuel_type: data.fuel_type,
-          transmission: data.transmission,
-          drive_type: data.drive_type || 'FWD',
-          seating_capacity: data.seating_capacity || 5,
-          engine_cc: data.engine_cc || null,
-          battery_capacity_kwh: data.battery_capacity_kwh || null,
-          status: data.status || 'Current',
-          source: data.source || null,
-        },
-        create: {
-          variant_id: data.variant_id,
-          model_id: data.model_id,
-          variant_name: data.variant_name,
-          fuel_type: data.fuel_type,
-          transmission: data.transmission,
-          drive_type: data.drive_type || 'FWD',
-          seating_capacity: data.seating_capacity || 5,
-          engine_cc: data.engine_cc || null,
-          battery_capacity_kwh: data.battery_capacity_kwh || null,
-          status: data.status || 'Current',
-          source: data.source || null,
-        },
+        include: { specifications: true },
       });
 
-      if (data.specifications) {
-        await prisma.vehicleSpecification.upsert({
-          where: { variant_id: data.variant_id },
-          update: {
-            power_ps: data.specifications.power_ps || null,
-            torque_nm: data.specifications.torque_nm || null,
-            ground_clearance_mm: data.specifications.ground_clearance_mm || null,
-            payload_capacity_kg: data.specifications.payload_capacity_kg || null,
-            typical_scrap_weight_kg: data.specifications.typical_scrap_weight_kg || 1000,
-            major_assemblies: data.specifications.major_assemblies || null,
-            high_value_parts: data.specifications.high_value_parts || null,
-            known_salvage_demand: data.specifications.known_salvage_demand || 'Medium',
-          },
-          create: {
+      if (existing) {
+        const existingConfidence = existing.source_confidence || 'OEM_OFFICIAL';
+        const existingRank = CONFIDENCE_RANK[existingConfidence] || 1;
+
+        if (incomingRank < existingRank) {
+          console.log(`🛡️ [Reconciliation Engine] Retained high-confidence '${existingConfidence}' record for ${data.variant_id}. Incoming lower-confidence '${incomingConfidence}' data demoted.`);
+          
+          await prisma.vehicleVariant.update({
+            where: { variant_id: data.variant_id },
+            data: {
+              engine_cc: existing.engine_cc || data.engine_cc || null,
+              battery_capacity_kwh: existing.battery_capacity_kwh || data.battery_capacity_kwh || null,
+              source: existing.source || data.source || null,
+            },
+          });
+        } else {
+          if (incomingRank > existingRank) {
+            console.log(`⚡ [Reconciliation Engine] Upgraded record ${data.variant_id} from '${existingConfidence}' to '${incomingConfidence}'.`);
+          }
+
+          await prisma.vehicleVariant.update({
+            where: { variant_id: data.variant_id },
+            data: {
+              model_id: data.model_id,
+              variant_name: data.variant_name,
+              fuel_type: data.fuel_type,
+              transmission: data.transmission,
+              drive_type: data.drive_type || existing.drive_type,
+              seating_capacity: data.seating_capacity || existing.seating_capacity,
+              engine_cc: data.engine_cc || existing.engine_cc,
+              battery_capacity_kwh: data.battery_capacity_kwh || existing.battery_capacity_kwh,
+              status: data.status || existing.status,
+              source: data.source || existing.source,
+              source_confidence: incomingConfidence,
+            },
+          });
+
+          if (data.specifications) {
+            await prisma.vehicleSpecification.upsert({
+              where: { variant_id: data.variant_id },
+              update: {
+                power_ps: data.specifications.power_ps || null,
+                torque_nm: data.specifications.torque_nm || null,
+                ground_clearance_mm: data.specifications.ground_clearance_mm || null,
+                payload_capacity_kg: data.specifications.payload_capacity_kg || null,
+                typical_scrap_weight_kg: data.specifications.typical_scrap_weight_kg || 1000,
+                major_assemblies: data.specifications.major_assemblies || null,
+                high_value_parts: data.specifications.high_value_parts || null,
+                known_salvage_demand: data.specifications.known_salvage_demand || 'Medium',
+              },
+              create: {
+                variant_id: data.variant_id,
+                power_ps: data.specifications.power_ps || null,
+                torque_nm: data.specifications.torque_nm || null,
+                ground_clearance_mm: data.specifications.ground_clearance_mm || null,
+                payload_capacity_kg: data.specifications.payload_capacity_kg || null,
+                typical_scrap_weight_kg: data.specifications.typical_scrap_weight_kg || 1000,
+                major_assemblies: data.specifications.major_assemblies || null,
+                high_value_parts: data.specifications.high_value_parts || null,
+                known_salvage_demand: data.specifications.known_salvage_demand || 'Medium',
+              },
+            });
+          }
+        }
+      } else {
+        await prisma.vehicleVariant.create({
+          data: {
             variant_id: data.variant_id,
-            power_ps: data.specifications.power_ps || null,
-            torque_nm: data.specifications.torque_nm || null,
-            ground_clearance_mm: data.specifications.ground_clearance_mm || null,
-            payload_capacity_kg: data.specifications.payload_capacity_kg || null,
-            typical_scrap_weight_kg: data.specifications.typical_scrap_weight_kg || 1000,
-            major_assemblies: data.specifications.major_assemblies || null,
-            high_value_parts: data.specifications.high_value_parts || null,
-            known_salvage_demand: data.specifications.known_salvage_demand || 'Medium',
+            model_id: data.model_id,
+            variant_name: data.variant_name,
+            fuel_type: data.fuel_type,
+            transmission: data.transmission,
+            drive_type: data.drive_type || 'FWD',
+            seating_capacity: data.seating_capacity || 5,
+            engine_cc: data.engine_cc || null,
+            battery_capacity_kwh: data.battery_capacity_kwh || null,
+            status: data.status || 'Current',
+            source: data.source || null,
+            source_confidence: incomingConfidence,
           },
         });
+
+        if (data.specifications) {
+          await prisma.vehicleSpecification.create({
+            data: {
+              variant_id: data.variant_id,
+              power_ps: data.specifications.power_ps || null,
+              torque_nm: data.specifications.torque_nm || null,
+              ground_clearance_mm: data.specifications.ground_clearance_mm || null,
+              payload_capacity_kg: data.specifications.payload_capacity_kg || null,
+              typical_scrap_weight_kg: data.specifications.typical_scrap_weight_kg || 1000,
+              major_assemblies: data.specifications.major_assemblies || null,
+              high_value_parts: data.specifications.high_value_parts || null,
+              known_salvage_demand: data.specifications.known_salvage_demand || 'Medium',
+            },
+          });
+        }
       }
 
       return await prisma.vehicleVariant.findUnique({
@@ -543,7 +605,7 @@ export class VehicleRepository {
             manufacturer_id: 'MFG_CUST',
             manufacturer_name: 'Custom OEM',
             website: '',
-            country: 'India',
+            country: 'Global',
             category: 'Passenger Vehicle',
             oem_status: 'Active Operational',
             created_at: new Date(),

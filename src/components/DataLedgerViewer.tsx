@@ -242,15 +242,26 @@ export const DataLedgerViewer: React.FC<DataLedgerViewerProps> = ({
               )}
             </div>
 
-            {/* Manual Fetch Button */}
-            <button
-              onClick={handleManualSync}
-              disabled={isFetchingData}
-              className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 text-white text-xs px-4 py-2.5 rounded-xl font-bold transition shadow-lg shadow-blue-600/20 border border-blue-400/30 shrink-0"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isFetchingData ? 'animate-spin' : ''}`} />
-              <span>Fetch Now</span>
-            </button>
+            {/* Manual Fetch Button - Only visible to Admin after unlocking */}
+            {isAdminAuthenticated ? (
+              <button
+                onClick={handleManualSync}
+                disabled={isFetchingData}
+                className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 text-white text-xs px-4 py-2.5 rounded-xl font-bold transition shadow-lg shadow-blue-600/20 border border-blue-400/30 shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isFetchingData ? 'animate-spin' : ''}`} />
+                <span>Fetch Now</span>
+              </button>
+            ) : (
+              <button
+                onClick={onOpenAdminAuthModal}
+                className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs px-3.5 py-2.5 rounded-xl font-bold transition border border-amber-500/30 shrink-0"
+                title="Unlock Admin Portal to enable Manual Data Fetch"
+              >
+                <Lock className="w-3.5 h-3.5 text-amber-400" />
+                <span>Unlock to Fetch Data</span>
+              </button>
+            )}
           </div>
         </div>
 

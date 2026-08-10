@@ -7,12 +7,12 @@ const geminiIngestionService = new GeminiIngestionService();
 
 export async function conductResearch(req: Request, res: Response, next: NextFunction) {
   try {
-    const { query, mode, category } = req.body;
+    const { query, mode, category, market = 'Global' } = req.body;
     if (!query || typeof query !== 'string') {
       return res.status(400).json({ error: 'Research query is required.' });
     }
 
-    const result = await researchService.conductResearch(query, mode, category);
+    const result = await researchService.conductResearch(query, mode, category, market);
     res.json({
       success: true,
       data: result.researchResult,
@@ -29,10 +29,10 @@ export async function conductResearch(req: Request, res: Response, next: NextFun
 
 export async function runDailyScan(req: Request, res: Response, next: NextFunction) {
   try {
-    const { scheduledTime = '06:00 AM IST' } = req.body;
+    const { scheduledTime = '06:00 AM UTC', market = 'Global' } = req.body;
     
-    // Execute live Gemini → MySQL Ingestion Pipeline
-    const ingestionResult = await geminiIngestionService.runDailySync();
+    // Execute live Gemini → MySQL Ingestion Pipeline for target market
+    const ingestionResult = await geminiIngestionService.runDailySync(market);
 
     res.json({
       success: true,

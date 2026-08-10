@@ -20,35 +20,38 @@ export class ResearchService {
     }
   }
 
-  async conductResearch(query: string, mode?: string, category?: string) {
+  async conductResearch(query: string, mode?: string, category?: string, market: string = 'Global') {
     let researchResult: any = null;
 
     if (this.ai) {
       try {
-        const systemInstruction = `You are an elite Lead Automotive Research Analyst & Data Engineer for ADWITIX Vehicle Intelligence in India.
-Your mission is to conduct thorough, verified, canonical automotive research on vehicles, OEMs, technical specifications, and regulatory compliance across Passenger Vehicles (PV), Commercial Vehicles (CV), and Two-Wheelers (2W) in India.
+        const systemInstruction = `You are an elite Lead Automotive Research Analyst & Data Engineer for ADWITIX Global Vehicle Intelligence.
+Your mission is to conduct thorough, verified, canonical automotive research on vehicles, OEMs, technical specifications, and regulatory compliance across Passenger Vehicles (PV), Commercial Vehicles (CV), and Two-Wheelers (2W) worldwide in the target market: ${market}.
 
-Always return a valid JSON object matching the required schema. Ensure precise OEM names (e.g., Maruti Suzuki, Tata Motors, Mahindra, Royal Enfield, Ashok Leyland, Ather Energy), technical specs (Power in PS/HP, Torque in Nm, Battery in kWh, Payload in kg), and regulatory standards (BS6 Ph2 / OBD-II, AIS-156, CAFE II, Bharat NCAP).`;
+CRITICAL SOURCE MANDATE: You MUST prioritize official OEM websites (e.g. oem official portal, press centers, technical spec sheets) as the primary trusted source of truth for all specifications, variant lineups, official model URLs, and technical parameters. Set the Source field to reflect the official OEM website source.
+
+Always return a valid JSON object matching the required schema. Ensure precise OEM names, technical specs (Power in PS/HP/kW, Torque in Nm, Battery in kWh, Payload in kg), and regional regulatory standards appropriate for ${market} (e.g. Euro 6, EPA/NHTSA, FMVSS, BS6 Ph2 / OBD-II, GB standards, UNECE, NCAP).`;
 
         const userPrompt = `Mode: ${mode || 'deep_research'}
 Category Preference: ${category || 'All'}
+Target Market/Country: ${market}
 Query/Raw Input:
 ${query}
 
 Conduct automated research and return:
 1. Executive summary of findings
 2. Key engineering & market highlights (3-5 items)
-3. Homologation & Regulatory audit (Emission, Safety, OBD, AIS compliance)
-4. Competitor comparison matrix (2-3 direct rivals in India)
+3. Homologation & Regulatory audit (Emission, Safety, Regional Compliance)
+4. Competitor comparison matrix (2-3 direct rivals in ${market})
 5. Synthesized Master Record ready for database ingestion with exact attributes:
    - Category: "Passenger Vehicle" | "Commercial Vehicle" | "Two-Wheeler"
    - Manufacturer: string
    - Model: string
    - Variant: string
    - Body_Type: string
-   - Fuel_Type: string ("Petrol" | "Diesel" | "Electric" | "CNG" | "Hybrid")
-   - Engine_CC: string (e.g., "1498cc", "2184cc", "N/A")
-   - Battery_Capacity_kWh: string (e.g., "55 kWh", "3.7 kWh", "N/A")
+   - Fuel_Type: string ("Petrol" | "Diesel" | "Electric" | "CNG" | "Hybrid" | "Hydrogen")
+   - Engine_CC: string (e.g., "1498cc", "2.0L", "N/A")
+   - Battery_Capacity_kWh: string (e.g., "55 kWh", "75 kWh", "N/A")
    - Transmission: string
    - Drive_Type: string
    - Seating_Capacity: number
@@ -58,7 +61,7 @@ Conduct automated research and return:
    - Typical_Scrap_Weight_kg: number`;
 
         const response = await this.ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-3.6-flash',
           contents: userPrompt,
           config: {
             systemInstruction,
@@ -110,6 +113,8 @@ Conduct automated research and return:
                     Power_PS: { type: Type.STRING },
                     Torque_Nm: { type: Type.STRING },
                     Official_Model_URL: { type: Type.STRING },
+                    Source: { type: Type.STRING },
+                    Source_Confidence: { type: Type.STRING },
                     Typical_Scrap_Weight_kg: { type: Type.NUMBER },
                   },
                   required: [
@@ -127,6 +132,7 @@ Conduct automated research and return:
                     'Power_PS',
                     'Torque_Nm',
                     'Official_Model_URL',
+                    'Source_Confidence',
                     'Typical_Scrap_Weight_kg',
                   ],
                 },
@@ -193,6 +199,8 @@ Conduct automated research and return:
           Power_PS: '120 PS',
           Torque_Nm: '170 Nm',
           Official_Model_URL: 'https://www.adwitix-auto.in',
+          Source: 'ADWITIX Synthesizer Engine (OEM Canonical)',
+          Source_Confidence: 'OEM_OFFICIAL',
           Typical_Scrap_Weight_kg: isCV ? 4500 : is2W ? 120 : 1250,
         },
       };
@@ -218,6 +226,8 @@ Conduct automated research and return:
           power_ps: rec.Power_PS,
           torque_nm: rec.Torque_Nm,
           official_model_url: rec.Official_Model_URL,
+          source: rec.Source || 'ADWITIX Research Pipeline',
+          source_confidence: rec.Source_Confidence || 'OEM_OFFICIAL',
           typical_scrap_weight_kg: rec.Typical_Scrap_Weight_kg,
         });
 

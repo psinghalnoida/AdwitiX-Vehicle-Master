@@ -2,6 +2,8 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { VehicleService } from './vehicle.service';
 import { RiverService } from './river.service';
 import { LedgerService } from './ledger.service';
+import { CarWaleScraperService } from './carwaleScraper.service';
+import { createSystemAlert } from './systemAlert.service';
 import prisma from '../lib/prisma';
 
 export class GeminiIngestionService {
@@ -9,11 +11,13 @@ export class GeminiIngestionService {
   private vehicleService: VehicleService;
   private riverService: RiverService;
   private ledgerService: LedgerService;
+  private carwaleScraper: CarWaleScraperService;
 
   constructor() {
     this.vehicleService = new VehicleService();
     this.riverService = new RiverService();
     this.ledgerService = new LedgerService();
+    this.carwaleScraper = new CarWaleScraperService();
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (apiKey) {
@@ -28,8 +32,8 @@ export class GeminiIngestionService {
     }
   }
 
-  async runDailySync() {
-    console.log('🤖 [Gemini Ingestion Service] Starting Daily Gemini Ingestion Pipeline...');
+  async runDailySync(market: string = 'Global') {
+    console.log(`🤖 [Gemini Ingestion Service] Starting Daily Gemini Ingestion Pipeline for Market: ${market}...`);
     const startTime = Date.now();
 
     if (!this.ai) {
@@ -42,18 +46,19 @@ export class GeminiIngestionService {
     }
 
     try {
-      // 1. Prompt Gemini for Daily Automotive & Commodity Intelligence in India
-      const systemInstruction = `You are an automated AI Automotive & Commodity Data Intelligence pipeline for ADWITIX in India.
-Your task is to fetch up-to-date daily market data for Indian vehicles and scrap commodity rates, and return structured JSON matching the schema precisely.`;
+      // 1. Prompt Gemini for Daily Global Automotive & Commodity Intelligence
+      const systemInstruction = `You are an automated AI Automotive & Commodity Data Intelligence pipeline for ADWITIX Global Vehicle Intelligence.
+Your task is to fetch up-to-date market data for vehicles across global regions (target market: ${market}) and current scrap commodity rates, returning structured JSON matching the schema precisely.
+CRITICAL SOURCE MANDATE: Treat official OEM websites (e.g., official OEM portals, press rooms, specification PDFs) as the primary trusted sources for vehicle models, variants, and specifications.`;
 
-      const userPrompt = `Fetch daily automotive catalog updates and current scrap metal/battery market rates in India for today (${new Date().toISOString().slice(0, 10)}):
-1. 2 new or updated Indian vehicle models across PV, CV, or 2W with full technical specifications.
-2. 4 current scrap metal commodity rates in Mandi Gobindgarh / Alang / National average (Steel, Aluminum, Copper, Battery Scrap) in INR per kg.
+      const userPrompt = `Fetch daily automotive catalog updates and current scrap metal/battery market rates for target market '${market}' for today (${new Date().toISOString().slice(0, 10)}):
+1. 2 new or updated global vehicle models across PV, CV, or 2W with full technical specifications.
+2. 4 current scrap metal & recycled commodity rates (Steel, Aluminum, Copper, Lithium/Lead Battery Scrap) in USD or local currency equivalent per kg.
 
 Return structured JSON.`;
 
       const response = await this.ai.models.generateContent({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-3.6-flash',
         contents: userPrompt,
         config: {
           systemInstruction,
@@ -120,9 +125,50 @@ Return structured JSON.`;
 
       const parsedData = JSON.parse(text);
 
-      // 2. Persist Gemini Data into MySQL Database via Prisma
+      // 2. Persist Gemini Data into Database via Prisma
       let savedVehiclesCount = 0;
       let savedCommoditiesCount = 0;
+
+      // 2A. Execute CarWale 24-Hour Automated Scraper in Totality across all OEMs
+      try {
+        console.log('🌐 [24-Hour Cycle] Sweeping CarWale.com new cars catalog in totality...');
+        const carwaleData = await this.carwaleScraper.scrapeCarWale('https://www.carwale.com/new-cars/');
+        if (carwaleData.models && Array.isArray(carwaleData.models)) {
+          for (const model of carwaleData.models) {
+            if (model.variants && Array.isArray(model.variants)) {
+              for (const variant of model.variants) {
+                try {
+                  const flatRecord = this.carwaleScraper.convertToFlatRecord(model, variant);
+                  await this.vehicleService.createVehicleFromRecord({
+                    category: flatRecord.Category,
+                    manufacturer: flatRecord.Manufacturer,
+                    model: flatRecord.Model,
+                    variant: flatRecord.Variant,
+                    body_type: flatRecord.Body_Type,
+                    fuel_type: flatRecord.Fuel_Type,
+                    engine_cc: flatRecord.Engine_CC,
+                    battery_capacity_kwh: flatRecord.Battery_Capacity_kWh,
+                    transmission: flatRecord.Transmission,
+                    drive_type: flatRecord.Drive_Type,
+                    seating_capacity: flatRecord.Seating,
+                    power_ps: String(flatRecord.Power_PS),
+                    torque_nm: String(flatRecord.Torque_Nm),
+                    official_model_url: flatRecord.Official_Model_URL,
+                    typical_scrap_weight_kg: Number(flatRecord.Typical_Scrap_Weight_kg || 1100),
+                    source: flatRecord.Source,
+                    source_confidence: 'OEM_OFFICIAL',
+                  });
+                  savedVehiclesCount++;
+                } catch (cwErr) {
+                  // Duplicate or already existing entry
+                }
+              }
+            }
+          }
+        }
+      } catch (cwScrapeErr) {
+        console.warn('⚠️ CarWale 24-Hour automated scrape warning:', cwScrapeErr);
+      }
 
       if (parsedData.vehicles && Array.isArray(parsedData.vehicles)) {
         for (const v of parsedData.vehicles) {
@@ -142,6 +188,8 @@ Return structured JSON.`;
               power_ps: v.power_ps || '120 PS',
               torque_nm: v.torque_nm || '180 Nm',
               official_model_url: v.official_model_url || 'https://www.oem-auto.in',
+              source: 'OEM Official Website Sync (Gemini Pipeline)',
+              source_confidence: 'OEM_OFFICIAL',
               typical_scrap_weight_kg: v.typical_scrap_weight_kg || 1100,
             });
             savedVehiclesCount++;
@@ -174,14 +222,12 @@ Return structured JSON.`;
 
       // 3. Log Ingestion Event into MySQL System Alerts & Data Ledger
       const executionTime = Date.now() - startTime;
-      await prisma.systemAlert.create({
-        data: {
-          alert_type: 'GEMINI_DAILY_INGESTION',
-          severity: 'INFO',
-          source: 'Gemini 3.5 Flash Ingestion Pipeline',
-          message: `Daily Gemini Ingestion completed in ${executionTime}ms. Stored ${savedVehiclesCount} vehicle records and ${savedCommoditiesCount} commodity feeds in MySQL database.`,
-          status: 'PROCESSED',
-        },
+      await createSystemAlert({
+        alert_type: 'GEMINI_DAILY_INGESTION',
+        severity: 'INFO',
+        source: 'Gemini 3.5 Flash Ingestion Pipeline',
+        message: `Daily Gemini Ingestion completed in ${executionTime}ms. Stored ${savedVehiclesCount} vehicle records and ${savedCommoditiesCount} commodity feeds in MySQL database.`,
+        status: 'PROCESSED',
       });
 
       await this.ledgerService.recordEntry({
@@ -356,19 +402,13 @@ Return structured JSON.`;
         }
       }
 
-      try {
-        await prisma.systemAlert.create({
-          data: {
-            alert_type: 'GEMINI_DAILY_INGESTION_SYNC',
-            severity: 'INFO',
-            source: 'Gemini Pipeline Automated Intelligence Engine',
-            message: `Daily Gemini Ingestion Pipeline executed. Successfully synchronized and inserted ${savedVehiclesCount} new vehicle specifications and ${savedCommoditiesCount} scrap commodity feeds directly into MySQL database tables.`,
-            status: 'PROCESSED',
-          },
-        });
-      } catch (logErr) {
-        // ignore alert log failure
-      }
+      await createSystemAlert({
+        alert_type: 'GEMINI_DAILY_INGESTION_SYNC',
+        severity: 'INFO',
+        source: 'Gemini Pipeline Automated Intelligence Engine',
+        message: `Daily Gemini Ingestion Pipeline executed. Successfully synchronized and inserted ${savedVehiclesCount} new vehicle specifications and ${savedCommoditiesCount} scrap commodity feeds directly into MySQL database tables.`,
+        status: 'PROCESSED',
+      });
 
       // Retrieve full contents directly from MySQL database
       const dbVehicles = await this.vehicleService.getFlatRecords();

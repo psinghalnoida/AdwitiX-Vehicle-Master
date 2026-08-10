@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useMarket } from '../context/MarketContext';
 import { 
   Calculator, 
   Search, 
@@ -23,7 +24,7 @@ import {
   Check,
   Loader2
 } from 'lucide-react';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { FlatVehicleRecord, CommodityRiverFeed } from '../types';
 import { INITIAL_COMMODITY_FEEDS, INITIAL_MATERIAL_ARCHETYPES } from '../data/riverData';
@@ -33,6 +34,8 @@ interface PublicValuationQueryProps {
 }
 
 export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ records }) => {
+  const { activeMarket, formatCurrency, convertCurrency } = useMarket();
+
   // Mode: 'database' | 'custom'
   const [entryMode, setEntryMode] = useState<'database' | 'custom'>('database');
 
@@ -258,14 +261,16 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsGeneratingPdf(true);
     try {
       const element = certRefElement.current;
-      const canvas = await html2canvas(element, {
+      const html2canvasFunc = typeof html2canvas === 'function' ? html2canvas : (html2canvas as any).default || html2canvas;
+      const canvas = await html2canvasFunc(element, {
         scale: 2,
         useCORS: true,
         logging: false,
         backgroundColor: '#ffffff'
       });
       const imgData = canvas.toDataURL('image/jpeg', 0.98);
-      const pdf = new jsPDF({
+      const JsPdfConstructor = typeof jsPDF === 'function' ? jsPDF : (jsPDF as any).jsPDF || (jsPDF as any).default;
+      const pdf = new JsPdfConstructor({
         orientation: 'portrait',
         unit: 'mm',
         format: 'a4'
@@ -862,7 +867,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                     <div className="text-[10px] text-slate-500 space-y-0.5">
                       <p className="font-extrabold text-slate-800">DETERMINISTIC STAMP</p>
                       <p>Verified via ADWITIX Locked Concoction Engine.</p>
-                      <p className="font-mono text-slate-400">HASH: 0x4148...ADWITIX2026</p>
+                      <p className="font-mono text-slate-400">HASH: 0x9E7A...ADWITIX2026</p>
                     </div>
                   </div>
 

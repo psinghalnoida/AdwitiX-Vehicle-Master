@@ -2,7 +2,7 @@ import { Manufacturer, VehicleModel, Variant, Specification, VehicleImage, FlatV
 
 export const INITIAL_MANUFACTURERS: Manufacturer[] = [
   // Passenger Vehicles (PV) - 14 OEMs
-  { Manufacturer_ID: 'MFG001', Manufacturer_Name: 'Maruti Suzuki', Website: 'https://www.marutisuzuki.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG001', Manufacturer_Name: 'Maruti Suzuki', Website: 'https://www.marutisuzuki.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 16, OEM_Status: 'Active Operational' },
   { Manufacturer_ID: 'MFG002', Manufacturer_Name: 'Hyundai Motor India', Website: 'https://www.hyundai.com/in', Country: 'India / South Korea', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
   { Manufacturer_ID: 'MFG003', Manufacturer_Name: 'Tata Motors', Website: 'https://cars.tatamotors.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
   { Manufacturer_ID: 'MFG004', Manufacturer_Name: 'Mahindra & Mahindra', Website: 'https://auto.mahindra.com', Country: 'India', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
@@ -44,12 +44,33 @@ export const INITIAL_MANUFACTURERS: Manufacturer[] = [
   { Manufacturer_ID: 'MFG036', Manufacturer_Name: 'Hero Electric', Website: 'https://heroelectric.in', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
   { Manufacturer_ID: 'MFG037', Manufacturer_Name: 'Ampere Vehicles (Greaves)', Website: 'https://amperevehicles.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
   { Manufacturer_ID: 'MFG038', Manufacturer_Name: 'Ultraviolette Automotive', Website: 'https://www.ultraviolette.com', Country: 'India', Category: 'Two-Wheeler', Active_Models_Count: 1, OEM_Status: 'Active Operational' },
+
+  // Global OEMs (USA, Europe, Japan, China)
+  { Manufacturer_ID: 'MFG039', Manufacturer_Name: 'Tesla, Inc.', Website: 'https://www.tesla.com', Country: 'USA', Category: 'Passenger Vehicle', Active_Models_Count: 4, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG040', Manufacturer_Name: 'Ford Motor Company', Website: 'https://www.ford.com', Country: 'USA', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG041', Manufacturer_Name: 'BMW Group', Website: 'https://www.bmw.com', Country: 'Germany', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG042', Manufacturer_Name: 'Mercedes-Benz Group', Website: 'https://www.mercedes-benz.com', Country: 'Germany', Category: 'Passenger Vehicle', Active_Models_Count: 3, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG043', Manufacturer_Name: 'Volvo Cars', Website: 'https://www.volvocars.com', Country: 'Sweden / Global', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
+  { Manufacturer_ID: 'MFG044', Manufacturer_Name: 'Porsche AG', Website: 'https://www.porsche.com', Country: 'Germany', Category: 'Passenger Vehicle', Active_Models_Count: 2, OEM_Status: 'Active Operational' },
 ];
 export const INITIAL_MODELS: VehicleModel[] = [
   // Passenger Vehicles (PV)
   { Model_ID: 'MOD001', Manufacturer_ID: 'MFG001', Model_Name: 'Swift', Category: 'Passenger Vehicle', Launch_Date: '2024-05-09', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.marutisuzuki.com/swift' },
+  { Model_ID: 'MOD001B', Manufacturer_ID: 'MFG001', Model_Name: 'Dzire', Category: 'Passenger Vehicle', Launch_Date: '2024-11-11', Discontinued_Date: 'N/A', Body_Type: 'Sedan', Official_Model_URL: 'https://www.marutisuzuki.com/dzire' },
+  { Model_ID: 'MOD001C', Manufacturer_ID: 'MFG001', Model_Name: 'Baleno', Category: 'Passenger Vehicle', Launch_Date: '2022-02-23', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.nexaexperience.com/baleno' },
   { Model_ID: 'MOD002', Manufacturer_ID: 'MFG001', Model_Name: 'Brezza', Category: 'Passenger Vehicle', Launch_Date: '2022-06-30', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.marutisuzuki.com/brezza' },
-  { Model_ID: 'MOD003', Manufacturer_ID: 'MFG001', Model_Name: 'Fronx', Category: 'Passenger Vehicle', Launch_Date: '2023-04-24', Discontinued_Date: 'N/A', Body_Type: 'Crossover', Official_Model_URL: 'https://www.marutisuzuki.com/fronx' },
+  { Model_ID: 'MOD003', Manufacturer_ID: 'MFG001', Model_Name: 'Fronx', Category: 'Passenger Vehicle', Launch_Date: '2023-04-24', Discontinued_Date: 'N/A', Body_Type: 'Crossover', Official_Model_URL: 'https://www.nexaexperience.com/fronx' },
+  { Model_ID: 'MOD003B', Manufacturer_ID: 'MFG001', Model_Name: 'Grand Vitara', Category: 'Passenger Vehicle', Launch_Date: '2022-09-26', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.nexaexperience.com/grand-vitara' },
+  { Model_ID: 'MOD003C', Manufacturer_ID: 'MFG001', Model_Name: 'Ertiga', Category: 'Passenger Vehicle', Launch_Date: '2022-04-15', Discontinued_Date: 'N/A', Body_Type: 'MPV', Official_Model_URL: 'https://www.marutisuzuki.com/ertiga' },
+  { Model_ID: 'MOD003D', Manufacturer_ID: 'MFG001', Model_Name: 'WagonR', Category: 'Passenger Vehicle', Launch_Date: '2022-02-25', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.marutisuzuki.com/wagonr' },
+  { Model_ID: 'MOD003E', Manufacturer_ID: 'MFG001', Model_Name: 'Alto K10', Category: 'Passenger Vehicle', Launch_Date: '2022-08-18', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.marutisuzuki.com/alto-k10' },
+  { Model_ID: 'MOD003F', Manufacturer_ID: 'MFG001', Model_Name: 'Celerio', Category: 'Passenger Vehicle', Launch_Date: '2021-11-10', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.marutisuzuki.com/celerio' },
+  { Model_ID: 'MOD003G', Manufacturer_ID: 'MFG001', Model_Name: 'Ignis', Category: 'Passenger Vehicle', Launch_Date: '2020-02-25', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.nexaexperience.com/ignis' },
+  { Model_ID: 'MOD003H', Manufacturer_ID: 'MFG001', Model_Name: 'XL6', Category: 'Passenger Vehicle', Launch_Date: '2022-04-21', Discontinued_Date: 'N/A', Body_Type: 'MPV', Official_Model_URL: 'https://www.nexaexperience.com/xl6' },
+  { Model_ID: 'MOD003I', Manufacturer_ID: 'MFG001', Model_Name: 'Jimny', Category: 'Passenger Vehicle', Launch_Date: '2023-06-07', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.nexaexperience.com/jimny' },
+  { Model_ID: 'MOD003J', Manufacturer_ID: 'MFG001', Model_Name: 'Invicto', Category: 'Passenger Vehicle', Launch_Date: '2023-07-05', Discontinued_Date: 'N/A', Body_Type: 'MPV', Official_Model_URL: 'https://www.nexaexperience.com/invicto' },
+  { Model_ID: 'MOD003K', Manufacturer_ID: 'MFG001', Model_Name: 'S-Presso', Category: 'Passenger Vehicle', Launch_Date: '2022-07-18', Discontinued_Date: 'N/A', Body_Type: 'Hatchback', Official_Model_URL: 'https://www.marutisuzuki.com/s-presso' },
+  { Model_ID: 'MOD003L', Manufacturer_ID: 'MFG001', Model_Name: 'Eeco', Category: 'Passenger Vehicle', Launch_Date: '2022-11-17', Discontinued_Date: 'N/A', Body_Type: 'MPV', Official_Model_URL: 'https://www.marutisuzuki.com/eeco' },
   { Model_ID: 'MOD004', Manufacturer_ID: 'MFG002', Model_Name: 'Creta', Category: 'Passenger Vehicle', Launch_Date: '2024-01-16', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://www.hyundai.com/in/en/find-a-car/creta' },
   { Model_ID: 'MOD005', Manufacturer_ID: 'MFG002', Model_Name: 'Exter', Category: 'Passenger Vehicle', Launch_Date: '2023-07-10', Discontinued_Date: 'N/A', Body_Type: 'Crossover', Official_Model_URL: 'https://www.hyundai.com/in/en/find-a-car/exter' },
   { Model_ID: 'MOD006', Manufacturer_ID: 'MFG003', Model_Name: 'Nexon & Nexon EV', Category: 'Passenger Vehicle', Launch_Date: '2023-09-14', Discontinued_Date: 'N/A', Body_Type: 'SUV', Official_Model_URL: 'https://cars.tatamotors.com/nexon' },
@@ -112,10 +133,103 @@ export const INITIAL_MODELS: VehicleModel[] = [
 
 export const INITIAL_VARIANTS: Variant[] = [
   // Passenger Vehicles
-  { Variant_ID: 'VAR001', Model_ID: 'MOD001', Variant_Name: 'LXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'OEM Spec Sheet' },
-  { Variant_ID: 'VAR002', Model_ID: 'MOD001', Variant_Name: 'VXi 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'OEM Spec Sheet' },
-  { Variant_ID: 'VAR003', Model_ID: 'MOD001', Variant_Name: 'ZXi Plus 1.2 AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'OEM Spec Sheet' },
-  { Variant_ID: 'VAR006', Model_ID: 'MOD002', Variant_Name: 'ZXi Plus 1.5 AT Hybrid', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'OEM Spec Sheet' },
+  // Maruti Suzuki Swift
+  { Variant_ID: 'VAR001', Model_ID: 'MOD001', Variant_Name: 'LXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR002', Model_ID: 'MOD001', Variant_Name: 'VXi 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR003', Model_ID: 'MOD001', Variant_Name: 'ZXi Plus 1.2 DualTone AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR004', Model_ID: 'MOD001', Variant_Name: 'VXi 1.2 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR005', Model_ID: 'MOD001', Variant_Name: 'ZXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Dzire
+  { Variant_ID: 'VAR001B', Model_ID: 'MOD001B', Variant_Name: 'LXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR001C', Model_ID: 'MOD001B', Variant_Name: 'VXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR001D', Model_ID: 'MOD001B', Variant_Name: 'ZXi 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR001E', Model_ID: 'MOD001B', Variant_Name: 'ZXi Plus 1.2 DualTone AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR001F', Model_ID: 'MOD001B', Variant_Name: 'VXi 1.2 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Baleno
+  { Variant_ID: 'VAR001G', Model_ID: 'MOD001C', Variant_Name: 'Sigma 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR001H', Model_ID: 'MOD001C', Variant_Name: 'Delta 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR001I', Model_ID: 'MOD001C', Variant_Name: 'Zeta 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR001J', Model_ID: 'MOD001C', Variant_Name: 'Alpha 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR001K', Model_ID: 'MOD001C', Variant_Name: 'Delta 1.2 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki Brezza
+  { Variant_ID: 'VAR006B', Model_ID: 'MOD002', Variant_Name: 'LXi 1.5 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR006C', Model_ID: 'MOD002', Variant_Name: 'VXi 1.5 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR006D', Model_ID: 'MOD002', Variant_Name: 'ZXi 1.5 Petrol Automatic', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR006', Model_ID: 'MOD002', Variant_Name: 'ZXi Plus 1.5 AT Hybrid', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR006E', Model_ID: 'MOD002', Variant_Name: 'VXi 1.5 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Fronx
+  { Variant_ID: 'VAR007A', Model_ID: 'MOD003', Variant_Name: 'Sigma 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007B', Model_ID: 'MOD003', Variant_Name: 'Delta 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007C', Model_ID: 'MOD003', Variant_Name: 'Zeta 1.0 Turbo Boosterjet MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc Turbo', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007D', Model_ID: 'MOD003', Variant_Name: 'Alpha 1.0 Turbo Boosterjet AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: '998cc Turbo', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007E', Model_ID: 'MOD003', Variant_Name: 'Delta 1.2 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki Grand Vitara
+  { Variant_ID: 'VAR007F', Model_ID: 'MOD003B', Variant_Name: 'Sigma 1.5 Smart Hybrid MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007G', Model_ID: 'MOD003B', Variant_Name: 'Delta 1.5 Smart Hybrid AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007H', Model_ID: 'MOD003B', Variant_Name: 'Zeta 1.5 Smart Hybrid ALLGRIP 4WD', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'AWD', Seats: 5, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007I', Model_ID: 'MOD003B', Variant_Name: 'Alpha 1.5 Intelligent Electric Hybrid e-CVT', Fuel: 'Hybrid', Transmission: 'e-CVT', Drive: 'FWD', Seats: 5, Engine: '1490cc', Battery: '177.6V Li-ion', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007J', Model_ID: 'MOD003B', Variant_Name: 'Delta 1.5 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki Ertiga
+  { Variant_ID: 'VAR007K', Model_ID: 'MOD003C', Variant_Name: 'LXi 1.5 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 7, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007L', Model_ID: 'MOD003C', Variant_Name: 'VXi 1.5 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 7, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007M', Model_ID: 'MOD003C', Variant_Name: 'ZXi 1.5 Petrol AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 7, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007N', Model_ID: 'MOD003C', Variant_Name: 'ZXi Plus 1.5 AT Hybrid', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 7, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007O', Model_ID: 'MOD003C', Variant_Name: 'VXi 1.5 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 7, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki WagonR
+  { Variant_ID: 'VAR007P', Model_ID: 'MOD003D', Variant_Name: 'LXi 1.0 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007Q', Model_ID: 'MOD003D', Variant_Name: 'VXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007R', Model_ID: 'MOD003D', Variant_Name: 'ZXi Plus 1.2 AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007S', Model_ID: 'MOD003D', Variant_Name: 'LXi 1.0 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Alto K10
+  { Variant_ID: 'VAR007T', Model_ID: 'MOD003E', Variant_Name: 'Std 1.0 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007U', Model_ID: 'MOD003E', Variant_Name: 'LXi 1.0 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007V', Model_ID: 'MOD003E', Variant_Name: 'VXi 1.0 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007W', Model_ID: 'MOD003E', Variant_Name: 'VXi 1.0 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Celerio
+  { Variant_ID: 'VAR007X', Model_ID: 'MOD003F', Variant_Name: 'LXi 1.0 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007Y', Model_ID: 'MOD003F', Variant_Name: 'VXi 1.0 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007Z', Model_ID: 'MOD003F', Variant_Name: 'ZXi Plus 1.0 AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007AA', Model_ID: 'MOD003F', Variant_Name: 'VXi 1.0 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Ignis
+  { Variant_ID: 'VAR007AB', Model_ID: 'MOD003G', Variant_Name: 'Sigma 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AC', Model_ID: 'MOD003G', Variant_Name: 'Delta 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AD', Model_ID: 'MOD003G', Variant_Name: 'Zeta 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AE', Model_ID: 'MOD003G', Variant_Name: 'Alpha 1.2 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki XL6
+  { Variant_ID: 'VAR007AF', Model_ID: 'MOD003H', Variant_Name: 'Zeta 1.5 Smart Hybrid MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 6, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AG', Model_ID: 'MOD003H', Variant_Name: 'Alpha 1.5 Smart Hybrid AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 6, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AH', Model_ID: 'MOD003H', Variant_Name: 'Alpha+ 1.5 Smart Hybrid AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 6, Engine: '1462cc', Battery: '12V ISG', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AI', Model_ID: 'MOD003H', Variant_Name: 'Zeta 1.5 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 6, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki Jimny
+  { Variant_ID: 'VAR007AJ', Model_ID: 'MOD003I', Variant_Name: 'Zeta 1.5 ALLGRIP 4x4 MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: '4WD', Seats: 4, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AK', Model_ID: 'MOD003I', Variant_Name: 'Alpha 1.5 ALLGRIP 4x4 AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: '4WD', Seats: 4, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AL', Model_ID: 'MOD003I', Variant_Name: 'Alpha 1.5 DualTone 4x4 AT', Fuel: 'Petrol', Transmission: 'Automatic', Drive: '4WD', Seats: 4, Engine: '1462cc', Battery: 'N/A', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki Invicto
+  { Variant_ID: 'VAR007AM', Model_ID: 'MOD003J', Variant_Name: 'Zeta+ 2.0 Strong Hybrid 7-Seater e-CVT', Fuel: 'Hybrid', Transmission: 'e-CVT', Drive: 'FWD', Seats: 7, Engine: '1987cc', Battery: '1.68 kWh', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+  { Variant_ID: 'VAR007AN', Model_ID: 'MOD003J', Variant_Name: 'Alpha+ 2.0 Strong Hybrid 7-Seater e-CVT', Fuel: 'Hybrid', Transmission: 'e-CVT', Drive: 'FWD', Seats: 7, Engine: '1987cc', Battery: '1.68 kWh', Status: 'Current', Source: 'NEXA OEM Official Spec Sheet' },
+
+  // Maruti Suzuki S-Presso
+  { Variant_ID: 'VAR007AO', Model_ID: 'MOD003K', Variant_Name: 'LXi 1.0 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007AP', Model_ID: 'MOD003K', Variant_Name: 'VXi 1.0 Petrol AMT', Fuel: 'Petrol', Transmission: 'AMT', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007AQ', Model_ID: 'MOD003K', Variant_Name: 'LXi 1.0 CNG Manual', Fuel: 'CNG', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '998cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+
+  // Maruti Suzuki Eeco
+  { Variant_ID: 'VAR007AR', Model_ID: 'MOD003L', Variant_Name: '5-Seater Standard 1.2 MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'RWD', Seats: 5, Engine: '1196cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007AS', Model_ID: 'MOD003L', Variant_Name: '7-Seater Standard 1.2 MT', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'RWD', Seats: 7, Engine: '1196cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
+  { Variant_ID: 'VAR007AT', Model_ID: 'MOD003L', Variant_Name: '5-Seater AC CNG MT', Fuel: 'CNG', Transmission: 'Manual', Drive: 'RWD', Seats: 5, Engine: '1196cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
   { Variant_ID: 'VAR008', Model_ID: 'MOD020E', Variant_Name: 'Atto 3 Dynamic EV', Fuel: 'Electric', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: 'N/A', Battery: '60.48 kWh', Status: 'Current', Source: 'OEM Spec Sheet' },
   { Variant_ID: 'VAR010', Model_ID: 'MOD006', Variant_Name: 'Nexon Fearless+ DCA', Fuel: 'Petrol', Transmission: 'DCA', Drive: 'FWD', Seats: 5, Engine: '1199cc', Battery: 'N/A', Status: 'Current', Source: 'OEM Spec Sheet' },
   { Variant_ID: 'VAR012', Model_ID: 'MOD008', Variant_Name: 'Curvv EV Empowered+ 55', Fuel: 'Electric', Transmission: 'Automatic', Drive: 'FWD', Seats: 5, Engine: 'N/A', Battery: '55 kWh', Status: 'Current', Source: 'OEM Spec Sheet' },
@@ -158,12 +272,104 @@ export const INITIAL_VARIANTS: Variant[] = [
 export const INITIAL_SPECIFICATIONS: Specification[] = [
   // Passenger ICE & EVs
   { 
-    Variant_ID: 'VAR001', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 920, Ground_Clearance_mm: 163, Tyres: '165/80 R14',
+    Variant_ID: 'VAR004', Power_PS: 69.7, Torque_Nm: 101.8, Fuel_Tank_L: 55, Kerb_Weight_kg: 990, Ground_Clearance_mm: 163, Tyres: '165/80 R14',
+    Engine_Type: 'Z-Series 1.2L 3-Cyl Bi-Fuel CNG', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 840,
+    Major_Assemblies: 'Engine Block, CNG Injectors & Tank Assembly, Transmission, Suspension Struts',
+    High_Value_Parts: 'CNG Cylinder & High-Pressure Regulator, ECU Module, Catalytic Converter',
+    Known_Salvage_Demand: 'High (CNG Conversion Parts, Engine Components, Doors)'
+  },
+  { 
+    Variant_ID: 'VAR005', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 930, Ground_Clearance_mm: 163, Tyres: '185/65 R15',
     Engine_Type: 'Z-Series 1.2L 3-Cyl DOHC Petrol', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 6,
-    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 780,
-    Major_Assemblies: 'Engine Block, Transmission Case, Cylinder Head, Front Struts, Steering Rack',
-    High_Value_Parts: 'Catalytic Converter, ECU Module, Touchscreen Infotainment, Alloy Wheels, Steering Column',
-    Known_Salvage_Demand: 'Very High (Body Panels, Doors, Headlamps, Catalytic Converter)'
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 790,
+    Major_Assemblies: 'Engine Block, Manual Transmission, Steering Rack, Front Axles',
+    High_Value_Parts: 'ECU Module, Catalytic Converter, Infotainment Screen, Headlamps',
+    Known_Salvage_Demand: 'Very High (Body Panels, Doors, Headlamps)'
+  },
+
+  // Dzire Specifications
+  { 
+    Variant_ID: 'VAR001B', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 950, Ground_Clearance_mm: 163, Tyres: '165/80 R14',
+    Engine_Type: 'Z-Series 1.2L 3-Cyl DOHC Petrol', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 810,
+    Major_Assemblies: 'Engine Block, 5-Speed Manual Transmission, Front Axles, Steering Rack',
+    High_Value_Parts: 'Catalytic Converter, Engine Control Unit, Dashboard Assembly, Rear Suspension',
+    Known_Salvage_Demand: 'Very High (Body Panels, Fleet Commercial Spares, Doors)'
+  },
+  { 
+    Variant_ID: 'VAR001C', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 960, Ground_Clearance_mm: 163, Tyres: '185/65 R15',
+    Engine_Type: 'Z-Series 1.2L 3-Cyl DOHC Petrol', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 820,
+    Major_Assemblies: 'Engine Block, 5-Speed Manual Transmission, Steering Rack, Radiator Support',
+    High_Value_Parts: 'ECU, Catalytic Converter, Infotainment Display, Alloy Wheels',
+    Known_Salvage_Demand: 'Very High (Commercial Taxi Spares, Doors, Tailgate)'
+  },
+  { 
+    Variant_ID: 'VAR001D', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 970, Ground_Clearance_mm: 163, Tyres: '185/65 R15',
+    Engine_Type: 'Z-Series 1.2L 3-Cyl DOHC Petrol', Gearbox: '5-Speed Auto Gear Shift (AMT)', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 830,
+    Major_Assemblies: 'Engine Block, AMT Gearbox Actuator Assembly, Front Driveshafts',
+    High_Value_Parts: 'AMT Hydraulic Actuator, ECU Unit, Catalytic Converter, Steering Column',
+    Known_Salvage_Demand: 'High (AMT Actuator, Sensors, Tailgate, Doors)'
+  },
+  { 
+    Variant_ID: 'VAR001E', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 975, Ground_Clearance_mm: 163, Tyres: '185/65 R15',
+    Engine_Type: 'Z-Series 1.2L 3-Cyl DOHC Petrol', Gearbox: '5-Speed Auto Gear Shift (AMT)', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 835,
+    Major_Assemblies: 'Engine Block, AMT Actuator Gearbox, Power Sunroof Frame',
+    High_Value_Parts: 'Sunroof Glass & Motor Assembly, LED Headlamps, AMT Actuator, Alloy Wheels',
+    Known_Salvage_Demand: 'High (Sunroof Glass, LED Lamps, Electronics)'
+  },
+  { 
+    Variant_ID: 'VAR001F', Power_PS: 69.7, Torque_Nm: 101.8, Fuel_Tank_L: 55, Kerb_Weight_kg: 1025, Ground_Clearance_mm: 163, Tyres: '165/80 R14',
+    Engine_Type: 'Z-Series 1.2L 3-Cyl Bi-Fuel CNG', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 870,
+    Major_Assemblies: 'Engine Block, CNG Pressure Regulator & Fuel Rail, Transmission',
+    High_Value_Parts: 'CNG Cylinder Tank, High Pressure Regulator, ECU Module, Catalytic Converter',
+    Known_Salvage_Demand: 'Extremely High (Taxi Fleet Spares, CNG Cylinders, Engine Block)'
+  },
+
+  // Baleno Specifications
+  { 
+    Variant_ID: 'VAR001G', Power_PS: 89.7, Torque_Nm: 113.0, Fuel_Tank_L: 37, Kerb_Weight_kg: 955, Ground_Clearance_mm: 170, Tyres: '185/65 R15',
+    Engine_Type: '1.2L 4-Cyl DualJet Dual VVT Petrol', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 2,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 815,
+    Major_Assemblies: 'Engine Block, 5-Speed Manual Transmission, Front Struts, Steering Rack',
+    High_Value_Parts: 'Catalytic Converter, Engine Control Unit, Projector Headlamps',
+    Known_Salvage_Demand: 'Very High (Body Doors, Bumpers, Catalytic Converter)'
+  },
+  { 
+    Variant_ID: 'VAR001H', Power_PS: 89.7, Torque_Nm: 113.0, Fuel_Tank_L: 37, Kerb_Weight_kg: 970, Ground_Clearance_mm: 170, Tyres: '185/65 R15',
+    Engine_Type: '1.2L 4-Cyl DualJet Dual VVT Petrol', Gearbox: '5-Speed Auto Gear Shift (AMT)', Airbags_Count: 2,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 825,
+    Major_Assemblies: 'Engine Block, AMT Gearbox Actuator, Front Axles',
+    High_Value_Parts: 'AMT Actuator, ECU Unit, Touchscreen Display, Catalytic Converter',
+    Known_Salvage_Demand: 'High (AMT Spares, Body Shell Parts)'
+  },
+  { 
+    Variant_ID: 'VAR001I', Power_PS: 89.7, Torque_Nm: 113.0, Fuel_Tank_L: 37, Kerb_Weight_kg: 980, Ground_Clearance_mm: 170, Tyres: '195/55 R16',
+    Engine_Type: '1.2L 4-Cyl DualJet Dual VVT Petrol', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 835,
+    Major_Assemblies: 'Engine Block, 5-Speed Transmission, Steering Gearbox',
+    High_Value_Parts: 'LED Projector Lamps, Alloy Wheels, SmartPlay Touchscreen, ECU',
+    Known_Salvage_Demand: 'Very High (Alloy Wheels, Headlamps, Electronics)'
+  },
+  { 
+    Variant_ID: 'VAR001J', Power_PS: 89.7, Torque_Nm: 113.0, Fuel_Tank_L: 37, Kerb_Weight_kg: 990, Ground_Clearance_mm: 170, Tyres: '195/55 R16',
+    Engine_Type: '1.2L 4-Cyl DualJet Dual VVT Petrol', Gearbox: '5-Speed Auto Gear Shift (AMT)', Airbags_Count: 6,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 845,
+    Major_Assemblies: 'Engine Block, AMT Actuator Gearbox, HUD Display Unit, 360 Camera Harness',
+    High_Value_Parts: 'Head-Up Display Unit, 360 Camera Sensors, Precision Cut Alloy Wheels, AMT Actuator',
+    Known_Salvage_Demand: 'Extremely High (HUD Unit, 360 Sensors, Alloy Wheels)'
+  },
+  { 
+    Variant_ID: 'VAR001K', Power_PS: 77.5, Torque_Nm: 98.5, Fuel_Tank_L: 55, Kerb_Weight_kg: 1030, Ground_Clearance_mm: 170, Tyres: '185/65 R15',
+    Engine_Type: '1.2L 4-Cyl DualJet Bi-Fuel CNG', Gearbox: '5-Speed Manual Synchromesh', Airbags_Count: 2,
+    Battery_Position: 'Front Engine Bay (12V Lead-Acid)', Motor_Position: 'N/A (ICE Powertrain)', Typical_Scrap_Weight_kg: 880,
+    Major_Assemblies: 'Engine Block, Factory Installed CNG Tank & Injector Rail, Transmission',
+    High_Value_Parts: 'CNG High-Pressure Tank, Fuel Regulator Unit, Catalytic Converter, ECU',
+    Known_Salvage_Demand: 'High (CNG Kits, Engine Components, Rear Suspension Springs)'
   },
   { 
     Variant_ID: 'VAR002', Power_PS: 81.58, Torque_Nm: 111.7, Fuel_Tank_L: 37, Kerb_Weight_kg: 940, Ground_Clearance_mm: 163, Tyres: '185/65 R15',
@@ -574,7 +780,6 @@ export function generateVehicleMasterCSV(records: FlatVehicleRecord[]): string {
 
   return csvRows.join('\n');
 }
-
 export function generateResearchSummaryMD(
   manufacturersCount: number,
   modelsCount: number,
@@ -582,15 +787,15 @@ export function generateResearchSummaryMD(
 ): string {
   return `# ADWITIX Vehicle Master Database Research Summary
 
-**Date of Audit:** August 3, 2026  
-**Region:** India  
+**Date of Audit:** August 2026  
+**Region:** Global Multi-Market  
 **Scope:** Universal Automotive Master (Passenger Vehicles, Commercial Heavy & Light Vehicles, Two-Wheelers)
 
 ---
 
 ## 1. Executive Overview
-The ADWITIX Vehicle Master Database serves as the canonical single source of truth for the Indian automotive market as of August 2026. This comprehensive multi-sector database integrates:
-1. **Passenger Vehicles (PV):** Hatchbacks, Sedans, SUVs, MPVs, Crossovers, and Passenger EVs.
+The ADWITIX Vehicle Master Database serves as the canonical single source of truth for global automotive markets as of August 2026. This comprehensive multi-sector database integrates:
+1. **Passenger Vehicles (PV):** Hatchbacks, Sedans, SUVs, MPVs, Crossovers, and Passenger EVs across Global Markets.
 2. **Commercial Vehicles (CV):** Small Commercial Vehicles (SCV), Light Commercial Vehicles (LCV), Heavy Mining Tippers, M&HCV Trucks, and Electric City Buses.
 3. **Two-Wheelers (2W):** Scooters, Electric Scooters, Commuter Motorcycles, Sports Bikes, Cruisers, and CNG Motorcycles.
 
@@ -623,9 +828,9 @@ export function generateManufacturersCheckedMD(manufacturers: Manufacturer[]): s
   const cvList = manufacturers.filter(m => m.Category === 'Commercial Vehicle').map((m, idx) => `${idx + 1}. **${m.Manufacturer_Name}** (${m.Country}) - [${m.Website}](${m.Website})`).join('\n');
   const twList = manufacturers.filter(m => m.Category === 'Two-Wheeler').map((m, idx) => `${idx + 1}. **${m.Manufacturer_Name}** (${m.Country}) - [${m.Website}](${m.Website})`).join('\n');
 
-  return `# ADWITIX Verified Automotive OEM Directory (India 2026)
+  return `# ADWITIX Verified Automotive OEM Directory (Global Multi-Market 2026)
 
-**Audited Date:** August 3, 2026  
+**Audited Date:** August 2026  
 **Coverage:** 100% Verified Passenger, Commercial, and Two-Wheeler OEMs  
 
 ---

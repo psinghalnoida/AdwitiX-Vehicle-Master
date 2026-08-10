@@ -13,6 +13,7 @@ export type TransmissionType = 'Manual' | 'Automatic' | 'AMT' | 'DCT' | 'DCA' | 
 export type DriveType = 'FWD' | 'RWD' | 'AWD' | '4WD' | '2WD (Rear Chain)' | '2WD (Belt Drive)' | '4x2 Heavy' | '6x4 Heavy' | '8x4 Heavy';
 export type LaunchStatus = 'Current' | 'Verification Pending' | 'Obsolete / Discontinued' | 'Newly Discovered Entrant';
 export type OEMStatus = 'Active Operational' | 'Newly Discovered Entrant' | 'Operations Ceased (Data Frozen)';
+export type SourceConfidence = 'OEM_OFFICIAL' | 'THIRD_PARTY_SCRAPER' | 'UNVERIFIED_SOURCE';
 
 export interface Manufacturer {
   Manufacturer_ID: string;
@@ -98,6 +99,7 @@ export interface Variant {
   Battery: string; // e.g., '55kWh' or 'N/A'
   Status: LaunchStatus;
   Source: string;
+  Source_Confidence?: SourceConfidence;
 }
 
 export interface Specification {
@@ -145,6 +147,7 @@ export interface FlatVehicleRecord {
   Status: LaunchStatus;
   Official_Model_URL: string;
   Source: string;
+  Source_Confidence?: SourceConfidence;
   Kerb_Weight_kg?: number | string;
   // Extended fields for rich details
   Power_PS?: number | string;
@@ -180,7 +183,7 @@ export interface DailyScheduleConfig {
   obsoleteModelsFrozen: number;
 }
 
-export type ActiveTab = 'canonical_registry' | 'assembly_master' | 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine' | 'audit_ledger';
+export type ActiveTab = 'canonical_registry' | 'assembly_master' | 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine';
 
 export type LedgerEventType = 'DATA_FETCH' | 'CREATION' | 'UPDATE' | 'DELETION' | 'GEMINI_SYNC';
 
@@ -241,7 +244,7 @@ export interface ValuationHistoryRecord {
 export interface SystemAlertRecord {
   alert_id: string;
   timestamp: string;
-  module: 'Module A (Master 06:00 AM)' | 'Module B (River 10:30 AM)' | 'Module C (Concoction)' | 'Module D (Archive)';
+  module: 'Module A (Master 06:00 AM)' | 'Module B (River 10:30 AM)' | 'Module C (Concoction)' | 'Module D (Archive)' | (string & {});
   severity: 'INFO' | 'WARNING' | 'CRITICAL';
   source: string;
   message: string;

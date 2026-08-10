@@ -9,6 +9,8 @@ import {
   postV1BulkImport,
   exportMasterData,
   exportRiverFeed,
+  postRiverFeed,
+  bulkUpdateRiverFeeds,
   exportValuationHistory,
   postValuationHistory,
   calculateConcoction,
@@ -27,7 +29,24 @@ import {
   getVehicleKnowledgeStatus
 } from '../controllers/vehicle.controller';
 
+import {
+  searchIndianCars,
+  ingestIndianCarVariant,
+  scrapeCarWaleNewCars,
+  ingestCarWaleVariant,
+} from '../controllers/indianAutomotiveHub.controller';
+
 const router = Router();
+
+// Indian Automotive Data Hub API (Deadpool2000/Indian-Automotive-Data-Hub-API)
+router.get('/indian-automotive-hub/search', searchIndianCars);
+router.post('/indian-automotive-hub/ingest', ingestIndianCarVariant);
+
+// CarWale Live Scraper & Ingestion API
+router.get('/carwale/scrape', scrapeCarWaleNewCars);
+router.post('/carwale/scrape', scrapeCarWaleNewCars);
+router.post('/carwale/ingest', ingestCarWaleVariant);
+
 
 // Canonical Vehicle Identity API Engine
 router.get('/canonical-identity', getCanonicalIdentities);
@@ -58,6 +77,8 @@ router.delete('/ledger/clear', clearLedgerEntries);
 
 router.get('/export/master-data', exportMasterData);
 router.get('/export/river-feed', exportRiverFeed);
+router.post('/export/river-feed', postRiverFeed);
+router.post('/export/river-feed/bulk', bulkUpdateRiverFeeds);
 router.get('/export/valuation-history', exportValuationHistory);
 router.post('/export/valuation-history', postValuationHistory);
 router.post('/concoction/calculate', calculateConcoction);

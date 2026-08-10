@@ -53,6 +53,7 @@ model VehicleVariant {
   battery_capacity_kwh String?
   status               String                @default("Current")
   source               String?
+  source_confidence    String                @default("OEM_OFFICIAL")
   created_at           DateTime              @default(now())
   updated_at           DateTime              @updatedAt
   model                VehicleModel          @relation(fields: [model_id], references: [model_id], onDelete: Cascade)

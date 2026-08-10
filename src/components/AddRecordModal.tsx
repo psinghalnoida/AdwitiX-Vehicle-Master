@@ -35,6 +35,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
   const [status, setStatus] = useState<LaunchStatus>('Current');
   const [officialURL, setOfficialURL] = useState<string>('https://www.marutisuzuki.com');
   const [source, setSource] = useState<string>('Official Brochure');
+  const [sourceConfidence, setSourceConfidence] = useState<'OEM_OFFICIAL' | 'THIRD_PARTY_SCRAPER' | 'UNVERIFIED_SOURCE'>('OEM_OFFICIAL');
 
   // 9 Technical & Salvage Attributes State
   const [engineType, setEngineType] = useState<string>('1.2L Revotron 3-Cyl Turbo');
@@ -71,6 +72,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
       Status: status,
       Official_Model_URL: officialURL.trim() || 'https://www.marutisuzuki.com',
       Source: source.trim() || 'Official Brochure',
+      Source_Confidence: sourceConfidence,
       Power_PS: powerPS,
       Torque_Nm: torqueNm,
       Variant_ID: uniqueId,
@@ -279,7 +281,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Official URL */}
             <div>
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Official Model URL</label>
@@ -302,6 +304,20 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
                 placeholder="e.g. Official Brochure / Press Release"
                 className="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               />
+            </div>
+
+            {/* Source Confidence */}
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Source Confidence Priority</label>
+              <select
+                value={sourceConfidence}
+                onChange={(e) => setSourceConfidence(e.target.value as any)}
+                className="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              >
+                <option value="OEM_OFFICIAL">🛡️ OEM_OFFICIAL (High Priority)</option>
+                <option value="THIRD_PARTY_SCRAPER">⚠️ THIRD_PARTY_SCRAPER (Lower Priority)</option>
+                <option value="UNVERIFIED_SOURCE">❓ UNVERIFIED_SOURCE (Lowest)</option>
+              </select>
             </div>
           </div>
 
