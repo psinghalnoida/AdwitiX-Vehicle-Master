@@ -2,7 +2,22 @@ import prisma from '../lib/prisma';
 import { INITIAL_COMMODITY_FEEDS, INITIAL_VALUATION_HISTORY } from '../data/riverData';
 
 export class RiverRepository {
+  private static seedingPromise: Promise<void> | null = null;
+
   async ensureSeeded() {
+    if (RiverRepository.seedingPromise) {
+      return RiverRepository.seedingPromise;
+    }
+
+    RiverRepository.seedingPromise = this.doSeed();
+    try {
+      await RiverRepository.seedingPromise;
+    } finally {
+      RiverRepository.seedingPromise = null;
+    }
+  }
+
+  private async doSeed() {
     try {
       const feedCount = await prisma.commodityRiver.count();
       if (feedCount === 0) {

@@ -56,10 +56,77 @@ model VehicleVariant {
   created_at           DateTime              @default(now())
   updated_at           DateTime              @updatedAt
   model                VehicleModel          @relation(fields: [model_id], references: [model_id], onDelete: Cascade)
+  canonical_identity   CanonicalVehicleIdentity?
+  assembly_links       VehicleAssemblyLink[]
   specifications       VehicleSpecification?
   valuation_history    ValuationHistory[]
 
   @@map("vehicle_variants")
+}
+
+model CanonicalVehicleIdentity {
+  canonical_vehicle_id String         @id
+  canonical_name       String
+  variant_id           String         @unique
+  manufacturer_name    String
+  model_name           String
+  variant_name         String
+  fuel_type            String
+  transmission         String
+  body_type            String
+  year_range           String         @default("2020-Present")
+  segment_code         String         @default("SEG-PV-STD")
+  fingerprint_hash     String         @unique
+  status               String         @default("ACTIVE")
+  created_at           DateTime       @default(now())
+  updated_at           DateTime       @updatedAt
+  variant              VehicleVariant @relation(fields: [variant_id], references: [variant_id], onDelete: Cascade)
+
+  @@map("canonical_vehicle_identities")
+}
+
+model AssemblyMaster {
+  assembly_id     String              @id
+  assembly_code   String              @unique
+  assembly_name   String
+  category        String              // Powertrain, EV Battery, Transmission, Chassis & Body, Electrical/ECU
+  description     String?
+  criticality     String              @default("High")
+  created_at      DateTime            @default(now())
+  updated_at      DateTime            @updatedAt
+  sub_assemblies  SubAssemblyMaster[]
+
+  @@map("assembly_master")
+}
+
+model SubAssemblyMaster {
+  sub_assembly_id            String                @id
+  assembly_id                String
+  sub_assembly_code          String                @unique
+  sub_assembly_name          String
+  material_composition       String?               // Cast Iron, Aluminium Alloy, Copper, Lithium NMC
+  evidence_type              String?               // Serial Stamp, VIN Plate, QR Code, Metallurgical Tag
+  salvage_factor             Float                 @default(1.0)
+  evidence_verification_rule String?
+  created_at                 DateTime              @default(now())
+  updated_at                 DateTime              @updatedAt
+  assembly                   AssemblyMaster        @relation(fields: [assembly_id], references: [assembly_id], onDelete: Cascade)
+  variant_links              VehicleAssemblyLink[]
+
+  @@map("sub_assembly_master")
+}
+
+model VehicleAssemblyLink {
+  link_id         String            @id
+  variant_id      String
+  sub_assembly_id String
+  quantity        Int               @default(1)
+  notes           String?
+  created_at      DateTime          @default(now())
+  sub_assembly    SubAssemblyMaster @relation(fields: [sub_assembly_id], references: [sub_assembly_id], onDelete: Cascade)
+  variant         VehicleVariant    @relation(fields: [variant_id], references: [variant_id], onDelete: Cascade)
+
+  @@map("vehicle_assembly_links")
 }
 
 model VehicleSpecification {

@@ -1,10 +1,61 @@
 import { VehicleRepository } from '../repositories/vehicle.repository';
+import { INITIAL_ASSEMBLIES } from '../data/assemblyData';
+import { buildCanonicalFromFlatRecord, matchFreeTextToCanonicalIdentity, generateCanonicalId } from '../data/canonicalData';
+import { CanonicalVehicleIdentity, AssemblyMaster } from '../types';
 
 export class VehicleService {
   private repo: VehicleRepository;
 
   constructor() {
     this.repo = new VehicleRepository();
+  }
+
+  async getCanonicalIdentities(): Promise<CanonicalVehicleIdentity[]> {
+    const flatRecords = await this.getFlatRecords();
+    const map = new Map<string, CanonicalVehicleIdentity>();
+    for (const rec of flatRecords) {
+      const canonical = buildCanonicalFromFlatRecord(rec as any);
+      if (!map.has(canonical.canonical_vehicle_id)) {
+        map.set(canonical.canonical_vehicle_id, canonical);
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  async matchCanonicalIdentity(query: string) {
+    const canonicalList = await this.getCanonicalIdentities();
+    return matchFreeTextToCanonicalIdentity(query, canonicalList);
+  }
+
+  async getAssemblyMaster(): Promise<AssemblyMaster[]> {
+    return INITIAL_ASSEMBLIES;
+  }
+
+  async getVariantAssemblyBreakdown(variantId: string) {
+    const flatRecords = await this.getFlatRecords();
+    const found = flatRecords.find(r => r.Variant_ID === variantId);
+
+    const assemblies = INITIAL_ASSEMBLIES.map(asm => {
+      let activeSub = asm.sub_assemblies || [];
+      // Filter out EV battery for pure petrol/diesel or vice versa
+      if (found) {
+        if (found.Fuel_Type !== 'Electric' && found.Fuel_Type !== 'Hybrid' && asm.assembly_id === 'ASM-EV-BATTERY') {
+          activeSub = [];
+        }
+      }
+      return {
+        ...asm,
+        sub_assemblies: activeSub,
+      };
+    }).filter(a => a.sub_assemblies.length > 0);
+
+    return {
+      variant_id: variantId,
+      canonical_id: found ? generateCanonicalId(found.Manufacturer_Name, found.Model_Name, found.Variant_Name, found.Fuel_Type, found.Transmission) : `CVI_${variantId}`,
+      vehicle_summary: found ? `${found.Manufacturer_Name} ${found.Model_Name} ${found.Variant_Name}` : 'Vehicle Variant',
+      assemblies_count: assemblies.length,
+      assemblies,
+    };
   }
 
   async getFlatRecords() {
@@ -16,6 +67,7 @@ export class VehicleService {
       const spec = v.specifications;
 
       return {
+        Canonical_Vehicle_ID: generateCanonicalId(mfg.manufacturer_name, mod.model_name, v.variant_name, v.fuel_type, v.transmission),
         Variant_ID: v.variant_id,
         Model_ID: mod.model_id,
         Manufacturer_ID: mfg.manufacturer_id,

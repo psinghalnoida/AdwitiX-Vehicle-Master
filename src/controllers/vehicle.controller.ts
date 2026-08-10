@@ -41,3 +41,64 @@ export async function createVehicle(req: Request, res: Response, next: NextFunct
     next(err);
   }
 }
+
+export async function getCanonicalIdentities(req: Request, res: Response, next: NextFunction) {
+  try {
+    const list = await vehicleService.getCanonicalIdentities();
+    res.json(list);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function matchCanonicalIdentity(req: Request, res: Response, next: NextFunction) {
+  try {
+    const query = req.body?.query || req.query?.q || '';
+    const result = await vehicleService.matchCanonicalIdentity(String(query));
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getAssemblyMaster(req: Request, res: Response, next: NextFunction) {
+  try {
+    const assemblies = await vehicleService.getAssemblyMaster();
+    res.json(assemblies);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getVariantAssembly(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { variant_id } = req.params;
+    const result = await vehicleService.getVariantAssemblyBreakdown(variant_id);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getVehicleKnowledgeStatus(req: Request, res: Response, next: NextFunction) {
+  try {
+    const flat = await vehicleService.getFlatRecords();
+    const assemblies = await vehicleService.getAssemblyMaster();
+    res.json({
+      service_name: 'ADWITIX Vehicle Master Knowledge Engine',
+      role: 'Trusted Source of Vehicle Knowledge',
+      status: 'OPERATIONAL',
+      version: 'v1.4.0',
+      total_canonical_identities: flat.length,
+      total_assembly_categories: assemblies.length,
+      consumers: [
+        { name: 'RecoV Evidence Engine', access_level: 'READ_ONLY_KNOWLEDGE_API', status: 'ACTIVE' },
+        { name: 'Market Analytics & River Consumer', access_level: 'DECOUPLED_STREAM_API', status: 'ACTIVE' },
+        { name: 'Insurance Claims Engine', access_level: 'CANONICAL_IDENTITY_RESOLVER', status: 'ACTIVE' },
+      ],
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+}

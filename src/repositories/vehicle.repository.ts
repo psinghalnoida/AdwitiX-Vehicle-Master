@@ -7,12 +7,37 @@ import {
 } from '../data/vehicleData';
 
 export class VehicleRepository {
-  async ensureSeeded() {
-    try {
-      const count = await prisma.vehicleManufacturer.count();
-      if (count >= INITIAL_MANUFACTURERS.length && INITIAL_MANUFACTURERS.length > 0) return;
+  private static seedingPromise: Promise<void> | null = null;
 
-      console.log(`Seeding database with ${INITIAL_MANUFACTURERS.length} initial OEMs (current DB count: ${count})...`);
+  async ensureSeeded() {
+    if (VehicleRepository.seedingPromise) {
+      return VehicleRepository.seedingPromise;
+    }
+
+    VehicleRepository.seedingPromise = this.doSeed();
+    try {
+      await VehicleRepository.seedingPromise;
+    } finally {
+      VehicleRepository.seedingPromise = null;
+    }
+  }
+
+  private async doSeed() {
+    try {
+      const mfgCount = await prisma.vehicleManufacturer.count();
+      const modelCount = await prisma.vehicleModel.count();
+      const variantCount = await prisma.vehicleVariant.count();
+
+      if (
+        mfgCount >= INITIAL_MANUFACTURERS.length &&
+        modelCount >= INITIAL_MODELS.length &&
+        variantCount >= INITIAL_VARIANTS.length &&
+        INITIAL_MANUFACTURERS.length > 0
+      ) {
+        return;
+      }
+
+      console.log(`Seeding database with initial OEMs, Models, and Variants (current DB OEMs: ${mfgCount}, Models: ${modelCount}, Variants: ${variantCount})...`);
 
       for (const mfg of INITIAL_MANUFACTURERS) {
         await prisma.vehicleManufacturer.upsert({
@@ -67,29 +92,25 @@ export class VehicleRepository {
       }
 
       for (const spec of INITIAL_SPECIFICATIONS) {
-        const existing = await prisma.vehicleSpecification.findUnique({
+        const scrapWeight = typeof spec.Typical_Scrap_Weight_kg === 'number' 
+          ? spec.Typical_Scrap_Weight_kg 
+          : parseInt(String(spec.Typical_Scrap_Weight_kg || '1000')) || 1000;
+
+        await prisma.vehicleSpecification.upsert({
           where: { variant_id: spec.Variant_ID },
+          update: {},
+          create: {
+            variant_id: spec.Variant_ID,
+            power_ps: spec.Power_PS ? String(spec.Power_PS) : null,
+            torque_nm: spec.Torque_Nm ? String(spec.Torque_Nm) : null,
+            ground_clearance_mm: spec.Ground_Clearance_mm ? String(spec.Ground_Clearance_mm) : null,
+            payload_capacity_kg: spec.Payload_Capacity_kg ? String(spec.Payload_Capacity_kg) : null,
+            typical_scrap_weight_kg: scrapWeight,
+            major_assemblies: Array.isArray(spec.Major_Assemblies) ? spec.Major_Assemblies.join(', ') : spec.Major_Assemblies || null,
+            high_value_parts: Array.isArray(spec.High_Value_Parts) ? spec.High_Value_Parts.join(', ') : spec.High_Value_Parts || null,
+            known_salvage_demand: spec.Known_Salvage_Demand || 'Medium',
+          },
         });
-
-        if (!existing) {
-          const scrapWeight = typeof spec.Typical_Scrap_Weight_kg === 'number' 
-            ? spec.Typical_Scrap_Weight_kg 
-            : parseInt(String(spec.Typical_Scrap_Weight_kg || '1000')) || 1000;
-
-          await prisma.vehicleSpecification.create({
-            data: {
-              variant_id: spec.Variant_ID,
-              power_ps: spec.Power_PS ? String(spec.Power_PS) : null,
-              torque_nm: spec.Torque_Nm ? String(spec.Torque_Nm) : null,
-              ground_clearance_mm: spec.Ground_Clearance_mm ? String(spec.Ground_Clearance_mm) : null,
-              payload_capacity_kg: spec.Payload_Capacity_kg ? String(spec.Payload_Capacity_kg) : null,
-              typical_scrap_weight_kg: scrapWeight,
-              major_assemblies: Array.isArray(spec.Major_Assemblies) ? spec.Major_Assemblies.join(', ') : spec.Major_Assemblies || null,
-              high_value_parts: Array.isArray(spec.High_Value_Parts) ? spec.High_Value_Parts.join(', ') : spec.High_Value_Parts || null,
-              known_salvage_demand: spec.Known_Salvage_Demand || 'Medium',
-            },
-          });
-        }
       }
 
       console.log('Database seeding complete.');

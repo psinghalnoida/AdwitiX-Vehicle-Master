@@ -18,6 +18,8 @@ import {
 } from './data/vehicleData';
 
 import { Header } from './components/Header';
+import { CanonicalIdentityRegistry } from './components/CanonicalIdentityRegistry';
+import { AssemblyMasterViewer } from './components/AssemblyMasterViewer';
 import { StatsDashboard } from './components/StatsDashboard';
 import { MasterTableViewer } from './components/MasterTableViewer';
 import { RelationalSchema } from './components/RelationalSchema';
@@ -44,7 +46,7 @@ export default function App() {
   const [isFetchingData, setIsFetchingData] = useState<boolean>(false);
   const [lastFetchTime, setLastFetchTime] = useState<Date | null>(new Date());
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('master_tables');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('canonical_registry');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const [selectedVariantIdsForComp, setSelectedVariantIdsForComp] = useState<string[]>([]);
@@ -253,6 +255,16 @@ export default function App() {
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
+        {/* Tab 0A: Canonical Identity Registry */}
+        {activeTab === 'canonical_registry' && (
+          <CanonicalIdentityRegistry flatRecords={allFlatRecords} />
+        )}
+
+        {/* Tab 0B: Assembly Master & RecoV Evidence Backbone */}
+        {activeTab === 'assembly_master' && (
+          <AssemblyMasterViewer flatRecords={allFlatRecords} />
+        )}
+
         {/* Tab 1: Master Tables & Flat CSV View */}
         {activeTab === 'master_tables' && (
           <MasterTableViewer

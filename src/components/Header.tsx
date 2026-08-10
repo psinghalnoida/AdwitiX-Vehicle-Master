@@ -166,6 +166,38 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Navigation Tabs */}
         <div className="flex items-center space-x-1 overflow-x-auto pb-2 pt-1 no-scrollbar border-t border-slate-800/80">
           <button
+            onClick={() => setActiveTab('canonical_registry')}
+            className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap border ${
+              activeTab === 'canonical_registry'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-400 shadow-md shadow-blue-600/40'
+                : 'bg-slate-800/90 border-slate-700 text-blue-300 hover:bg-slate-700 hover:text-white'
+            }`}
+            id="tab-canonical-registry"
+          >
+            <ShieldCheck className="w-4 h-4 text-blue-400" />
+            <span>Canonical Identity Registry</span>
+            <span className="bg-blue-400 text-slate-950 text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full font-mono">
+              Core
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('assembly_master')}
+            className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap border ${
+              activeTab === 'assembly_master'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-400 shadow-md shadow-indigo-600/40'
+                : 'bg-slate-800/90 border-slate-700 text-indigo-300 hover:bg-slate-700 hover:text-white'
+            }`}
+            id="tab-assembly-master"
+          >
+            <Layers className="w-4 h-4 text-indigo-400" />
+            <span>Assembly Master & RecoV Backbone</span>
+            <span className="bg-indigo-400 text-slate-950 text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full font-mono">
+              RecoV
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('master_tables')}
             className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               activeTab === 'master_tables'
@@ -214,9 +246,9 @@ export const Header: React.FC<HeaderProps> = ({
             id="tab-river-concoction"
           >
             <Waves className="w-4 h-4 text-emerald-400 animate-pulse" />
-            <span>The River & Concoction Engine</span>
+            <span>Market Intelligence & Concoction (External API)</span>
             <span className="bg-emerald-400 text-slate-950 text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full font-mono">
-              Live
+              Decoupled
             </span>
           </button>
 

@@ -2,14 +2,14 @@ export type VehicleCategory = 'Passenger Vehicle' | 'Commercial Vehicle' | 'Two-
 
 export type BodyType = 
   // Passenger Vehicles
-  | 'Hatchback' | 'Sedan' | 'SUV' | 'MPV' | 'Crossover' | 'Pickup' | 'SUV Coupé'
+  | 'Hatchback' | 'Sedan' | 'SUV' | 'MPV' | 'Crossover' | 'Pickup' | 'SUV Coupé' | 'SUV Coupe'
   // Commercial Vehicles
-  | 'SCV (Small Commercial)' | 'LCV (Light Commercial)' | 'M&HCV Heavy Truck' | 'Tipper / Dumper' | 'Bus & Mini Bus' | 'Commercial Cargo Van'
+  | 'Truck' | 'Bus' | 'SCV (Small Commercial)' | 'LCV (Light Commercial)' | 'M&HCV Heavy Truck' | 'Tipper / Dumper' | 'Bus & Mini Bus' | 'Commercial Cargo Van'
   // Two-Wheelers
-  | 'Scooter' | 'Electric Scooter' | 'Commuter Motorcycle' | 'Cruiser Motorcycle' | 'Sports Motorcycle' | 'Adventure Tourer';
+  | 'Motorcycle' | 'Scooter' | 'Electric Scooter' | 'Commuter Motorcycle' | 'Cruiser Motorcycle' | 'Sports Motorcycle' | 'Adventure Tourer';
 
 export type FuelType = 'Petrol' | 'Diesel' | 'Electric' | 'CNG' | 'Hybrid' | 'LNG' | 'Hydrogen';
-export type TransmissionType = 'Manual' | 'Automatic' | 'AMT' | 'DCT' | 'e-CVT' | 'CVT (Automatic)' | 'Sequential 4-Speed' | 'Sequential 5-Speed' | 'Sequential 6-Speed' | 'Direct Drive' | 'Synchromesh 6-Speed' | 'Synchromesh 9-Speed';
+export type TransmissionType = 'Manual' | 'Automatic' | 'AMT' | 'DCT' | 'DCA' | 'e-CVT' | 'CVT (Automatic)' | 'Sequential 4-Speed' | 'Sequential 5-Speed' | 'Sequential 6-Speed' | 'Direct Drive' | 'Synchromesh 6-Speed' | 'Synchromesh 9-Speed';
 export type DriveType = 'FWD' | 'RWD' | 'AWD' | '4WD' | '2WD (Rear Chain)' | '2WD (Belt Drive)' | '4x2 Heavy' | '6x4 Heavy' | '8x4 Heavy';
 export type LaunchStatus = 'Current' | 'Verification Pending' | 'Obsolete / Discontinued' | 'Newly Discovered Entrant';
 export type OEMStatus = 'Active Operational' | 'Newly Discovered Entrant' | 'Operations Ceased (Data Frozen)';
@@ -37,8 +37,57 @@ export interface VehicleModel {
   Generation?: string;
 }
 
+export interface CanonicalVehicleIdentity {
+  canonical_vehicle_id: string;
+  canonical_name: string;
+  variant_id: string;
+  manufacturer_name: string;
+  model_name: string;
+  variant_name: string;
+  fuel_type: string;
+  transmission: string;
+  body_type: string;
+  year_range: string;
+  segment_code: string;
+  fingerprint_hash: string;
+  status: 'ACTIVE' | 'DEPRECATED' | 'PENDING_AUDIT';
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AssemblyMaster {
+  assembly_id: string;
+  assembly_code: string;
+  assembly_name: string;
+  category: 'Powertrain' | 'EV Battery & HV' | 'Transmission' | 'Chassis & Axles' | 'Body Shell & Frame' | 'Electrical & ECUs' | 'Cabin & Safety';
+  description: string;
+  criticality: 'Critical' | 'High' | 'Medium';
+  sub_assemblies?: SubAssemblyMaster[];
+}
+
+export interface SubAssemblyMaster {
+  sub_assembly_id: string;
+  assembly_id: string;
+  sub_assembly_code: string;
+  sub_assembly_name: string;
+  material_composition: string;
+  evidence_type: string;
+  salvage_factor: number;
+  evidence_verification_rule: string;
+}
+
+export interface VehicleAssemblyLink {
+  link_id: string;
+  variant_id: string;
+  sub_assembly_id: string;
+  quantity: number;
+  notes?: string;
+  sub_assembly?: SubAssemblyMaster;
+}
+
 export interface Variant {
   Variant_ID: string;
+  Canonical_Vehicle_ID?: string;
   Model_ID: string;
   Variant_Name: string;
   Fuel: FuelType;
@@ -81,6 +130,7 @@ export interface VehicleImage {
 }
 
 export interface FlatVehicleRecord {
+  Canonical_Vehicle_ID?: string;
   Manufacturer: string;
   Model: string;
   Variant: string;
@@ -130,7 +180,7 @@ export interface DailyScheduleConfig {
   obsoleteModelsFrozen: number;
 }
 
-export type ActiveTab = 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine' | 'audit_ledger';
+export type ActiveTab = 'canonical_registry' | 'assembly_master' | 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine' | 'audit_ledger';
 
 export type LedgerEventType = 'DATA_FETCH' | 'CREATION' | 'UPDATE' | 'DELETION' | 'GEMINI_SYNC';
 

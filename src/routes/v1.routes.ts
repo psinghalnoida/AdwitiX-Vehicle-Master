@@ -19,7 +19,24 @@ import {
 } from '../controllers/v1.controller';
 import { getLedgerEntries, recordLedgerEntry, clearLedgerEntries } from '../controllers/ledger.controller';
 
+import {
+  getCanonicalIdentities,
+  matchCanonicalIdentity,
+  getAssemblyMaster,
+  getVariantAssembly,
+  getVehicleKnowledgeStatus
+} from '../controllers/vehicle.controller';
+
 const router = Router();
+
+// Canonical Vehicle Identity API Engine
+router.get('/canonical-identity', getCanonicalIdentities);
+router.post('/canonical-identity/match', matchCanonicalIdentity);
+
+// Assembly Master & Evidence Backbone API Engine
+router.get('/assemblies', getAssemblyMaster);
+router.get('/assemblies/variant/:variant_id', getVariantAssembly);
+router.get('/knowledge-status', getVehicleKnowledgeStatus);
 
 router.get('/manufacturers', getV1Manufacturers);
 router.delete('/records', deleteAllRecords);
