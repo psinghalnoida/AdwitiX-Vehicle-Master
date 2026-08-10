@@ -80,6 +80,32 @@ export async function getVariantAssembly(req: Request, res: Response, next: Next
   }
 }
 
+export async function autoDiscoverOem(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { oem_name } = req.body;
+    if (!oem_name) {
+      return res.status(400).json({ error: 'oem_name parameter is required.' });
+    }
+    const result = await vehicleService.autoDiscoverOemModels(String(oem_name));
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function autoDiscoverModelVariants(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { oem_name, model_name } = req.body;
+    if (!oem_name || !model_name) {
+      return res.status(400).json({ error: 'oem_name and model_name parameters are required.' });
+    }
+    const result = await vehicleService.autoDiscoverModelVariants(String(oem_name), String(model_name));
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getVehicleKnowledgeStatus(req: Request, res: Response, next: NextFunction) {
   try {
     const flat = await vehicleService.getFlatRecords();

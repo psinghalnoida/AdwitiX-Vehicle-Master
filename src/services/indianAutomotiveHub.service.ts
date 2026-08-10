@@ -301,11 +301,14 @@ export class IndianAutomotiveHubService {
         }
       }
     } catch (err) {
-      console.warn('Indian Automotive Data Hub API live fetch fallback triggered:', (err as Error).message);
+      console.warn('⚠️ [Indian Automotive Data Hub API Unreachable]:', (err as Error).message);
     }
 
     // 2. Fallback to curated high-fidelity Indian automotive dataset matching query parameters
-    let filtered = [...FALLBACK_INDIAN_AUTO_DB];
+    let filtered = FALLBACK_INDIAN_AUTO_DB.map(item => ({
+      ...item,
+      source_api: 'Offline Snapshot (Remote API Unreachable)',
+    }));
 
     if (modelSearch) {
       filtered = filtered.filter(
