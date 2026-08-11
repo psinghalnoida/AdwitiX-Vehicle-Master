@@ -738,9 +738,12 @@ export async function getDiagnostics(req: Request, res: Response, next: NextFunc
     const rawErrMsg = (err as Error).message || '';
     
     // Clean, readable error message without raw ORM/Prisma invocation traces
-    const cleanErrorMsg = rawErrMsg.includes('Can\'t reach database server') || rawErrMsg.includes('invocation')
-      ? `Connection timeout: Remote MySQL host (${targetHost}:${targetPort}) is not accepting inbound TCP traffic from the server environment.`
-      : rawErrMsg;
+    const hasConfiguredDbUrl = targetHost !== 'unknown-host';
+    const cleanErrorMsg = !hasConfiguredDbUrl
+      ? 'DATABASE_URL is missing or invalid. Set a valid mysql:// connection string in environment configuration.'
+      : (rawErrMsg.includes('Can\'t reach database server') || rawErrMsg.includes('invocation')
+          ? `Connection timeout: Remote MySQL host (${targetHost}:${targetPort}) is not accepting inbound TCP traffic from the server environment.`
+          : rawErrMsg);
 
     recordConnectionAttempt({
       timestamp: new Date().toISOString(),
@@ -778,9 +781,10 @@ export async function getDiagnostics(req: Request, res: Response, next: NextFunc
         valuation_recipes: 4,
         valuation_history: history.length,
       },
-      verification: `Remote MySQL host ${targetHost}:${targetPort} unreachable directly from Cloud Run sandbox. Serving robust auto-fallback.`,
+      verification: hasConfiguredDbUrl
+        ? `Remote MySQL host ${targetHost}:${targetPort} unreachable directly from Cloud Run sandbox. Serving robust auto-fallback.`
+        : 'DATABASE_URL is not configured. Serving robust auto-fallback.',
       connection_logs: connectionAttemptLogs.slice(0, 5),
     });
   }
 }
-
