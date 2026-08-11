@@ -84,7 +84,12 @@ export default function App() {
           if (contentType && contentType.includes('application/json')) {
             return await r.json();
           }
-          return null;
+          const text = await r.text();
+          try {
+            return text ? JSON.parse(text) : null;
+          } catch {
+            return null;
+          }
         } catch {
           return null;
         }

@@ -73,53 +73,101 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [discoveryNotice, setDiscoveryNotice] = useState<string | null>(null);
 
   const handleAutoDiscoverOem = async (oemName: string) => {
+    if (!oemName?.trim()) {
+      setDiscoveryNotice('Select a manufacturer before running OEM discovery.');
+      return;
+    }
     setIsDiscoveringOem(true);
     setDiscoveryNotice(null);
     try {
       const res = await fetch('/api/v1/oem/auto-discover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ oem_name: oemName }),
+        body: JSON.stringify({ oem_name: oemName.trim() }),
       });
-      const json = await res.json();
-      if (json.success) {
-        setDiscoveryNotice(`⚡ Dynamic OEM Engine: Found & ingested ${json.discovered_count} active model(s) for ${json.oem_name}!`);
+
+      const raw = await res.text();
+      let json: any = null;
+      try {
+        json = raw ? JSON.parse(raw) : null;
+      } catch {
+        throw new Error(`Discovery API returned non-JSON response (HTTP ${res.status}).`);
+      }
+
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.error || json?.details || `Discovery failed with HTTP ${res.status}`);
+      }
+
+      const count = Number(json?.discovered_count || 0);
+      const label = json?.oem_name || oemName;
+      setDiscoveryNotice(
+        count > 0
+          ? `⚡ Dynamic OEM Engine: Found & ingested ${count} active model(s) for ${label}!`
+          : `OEM discovery completed for ${label}. ${json?.warning || 'No new models were added.'}`
+      );
+
+      try {
         if (onRefreshFromDb) {
           await onRefreshFromDb();
         }
-      } else {
-        setDiscoveryNotice(`Notice: OEM Auto discovery completed.`);
+      } catch (refreshErr) {
+        console.warn('Post-discovery refresh warning:', refreshErr);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Auto-discovery error:', err);
-      setDiscoveryNotice('Error triggering dynamic OEM discovery engine.');
+      setDiscoveryNotice(
+        `Error triggering dynamic OEM discovery engine${err?.message ? `: ${err.message}` : '.'}`
+      );
     } finally {
       setIsDiscoveringOem(false);
     }
   };
 
   const handleAutoDiscoverModelVariants = async (oemName: string, modelName: string) => {
-    if (!oemName || !modelName) return;
+    if (!oemName?.trim() || !modelName?.trim()) {
+      setDiscoveryNotice('Select manufacturer and model before fetching live variants.');
+      return;
+    }
     setIsDiscoveringVariants(true);
     setDiscoveryNotice(null);
     try {
       const res = await fetch('/api/v1/model/auto-discover-variants', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ oem_name: oemName, model_name: modelName }),
+        body: JSON.stringify({ oem_name: oemName.trim(), model_name: modelName.trim() }),
       });
-      const json = await res.json();
-      if (json.success) {
-        setDiscoveryNotice(`⚡ Dynamic Variant Engine: Discovered & ingested ${json.discovered_count} live trim variants for ${json.model_name} (${json.oem_name}) into database!`);
+
+      const raw = await res.text();
+      let json: any = null;
+      try {
+        json = raw ? JSON.parse(raw) : null;
+      } catch {
+        throw new Error(`Variant discovery API returned non-JSON response (HTTP ${res.status}).`);
+      }
+
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.error || json?.details || `Variant discovery failed with HTTP ${res.status}`);
+      }
+
+      const count = Number(json?.discovered_count || 0);
+      setDiscoveryNotice(
+        count > 0
+          ? `⚡ Dynamic Variant Engine: Discovered & ingested ${count} live trim variants for ${json.model_name || modelName} (${json.oem_name || oemName}) into database!`
+          : `Variant discovery completed for ${modelName}. ${json?.warning || 'No new trims were added.'}`
+      );
+
+      try {
         if (onRefreshFromDb) {
           await onRefreshFromDb();
         }
-      } else {
-        setDiscoveryNotice(`Notice: Variant discovery completed.`);
+      } catch (refreshErr) {
+        console.warn('Post-variant-discovery refresh warning:', refreshErr);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Variant discovery error:', err);
-      setDiscoveryNotice('Error triggering dynamic model variant discovery engine.');
+      setDiscoveryNotice(
+        `Error triggering dynamic model variant discovery engine${err?.message ? `: ${err.message}` : '.'}`
+      );
     } finally {
       setIsDiscoveringVariants(false);
     }

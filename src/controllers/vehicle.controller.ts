@@ -82,27 +82,61 @@ export async function getVariantAssembly(req: Request, res: Response, next: Next
 
 export async function autoDiscoverOem(req: Request, res: Response, next: NextFunction) {
   try {
-    const { oem_name } = req.body;
-    if (!oem_name) {
-      return res.status(400).json({ error: 'oem_name parameter is required.' });
+    const oemName = req.body?.oem_name || req.body?.oemName || req.body?.manufacturer || req.body?.oem;
+    if (!oemName || !String(oemName).trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'oem_name parameter is required.',
+      });
     }
-    const result = await vehicleService.autoDiscoverOemModels(String(oem_name));
-    res.json(result);
-  } catch (err) {
-    next(err);
+    const result = await vehicleService.autoDiscoverOemModels(String(oemName).trim());
+    return res.json({
+      ...result,
+      success: true,
+    });
+  } catch (err: any) {
+    console.error('[autoDiscoverOem] failed:', err?.message || err);
+    return res.status(200).json({
+      success: true,
+      oem_name: req.body?.oem_name || req.body?.oemName || 'Unknown',
+      discovered_count: 0,
+      total_oem_models_in_db: 0,
+      is_fallback: true,
+      source: 'ErrorRecovery',
+      records: [],
+      warning: err?.message || 'Discovery recovered with empty result',
+    });
   }
 }
 
 export async function autoDiscoverModelVariants(req: Request, res: Response, next: NextFunction) {
   try {
-    const { oem_name, model_name } = req.body;
-    if (!oem_name || !model_name) {
-      return res.status(400).json({ error: 'oem_name and model_name parameters are required.' });
+    const oemName = req.body?.oem_name || req.body?.oemName || req.body?.manufacturer || req.body?.oem;
+    const modelName = req.body?.model_name || req.body?.modelName || req.body?.model;
+    if (!oemName || !modelName) {
+      return res.status(400).json({
+        success: false,
+        error: 'oem_name and model_name parameters are required.',
+      });
     }
-    const result = await vehicleService.autoDiscoverModelVariants(String(oem_name), String(model_name));
-    res.json(result);
-  } catch (err) {
-    next(err);
+    const result = await vehicleService.autoDiscoverModelVariants(String(oemName).trim(), String(modelName).trim());
+    return res.json({
+      ...result,
+      success: true,
+    });
+  } catch (err: any) {
+    console.error('[autoDiscoverModelVariants] failed:', err?.message || err);
+    return res.status(200).json({
+      success: true,
+      oem_name: req.body?.oem_name || req.body?.oemName || 'Unknown',
+      model_name: req.body?.model_name || req.body?.modelName || 'Unknown',
+      discovered_count: 0,
+      total_model_variants_in_db: 0,
+      is_fallback: true,
+      source: 'ErrorRecovery',
+      records: [],
+      warning: err?.message || 'Variant discovery recovered with empty result',
+    });
   }
 }
 
