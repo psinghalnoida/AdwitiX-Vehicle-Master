@@ -8,6 +8,10 @@ import { errorHandler } from './src/middleware/errorHandler';
 import { VehicleService } from './src/services/vehicle.service';
 import { RiverService } from './src/services/river.service';
 import { indiaCatalogSyncService } from './src/services/indiaCatalogSync.service';
+import {
+  autoDiscoverOem,
+  autoDiscoverModelVariants,
+} from './src/controllers/vehicle.controller';
 
 const vehicleService = new VehicleService();
 const riverService = new RiverService();
@@ -80,12 +84,25 @@ async function startServer() {
     }
   });
 
+  // Explicit discovery mounts — PublicValuationQuery historically called /api/v1/...
+  // while modular routes first lived under /api/vehicles/... Keep both (+ short aliases)
+  // registered on the app itself so HTML/static 404s cannot mask these endpoints.
+  app.post('/api/v1/oem/auto-discover', autoDiscoverOem);
+  app.post('/api/v1/model/auto-discover-variants', autoDiscoverModelVariants);
+  app.post('/api/vehicles/oem/auto-discover', autoDiscoverOem);
+  app.post('/api/vehicles/model/auto-discover-variants', autoDiscoverModelVariants);
+  app.post('/api/discovery/oem', autoDiscoverOem);
+  app.post('/api/discovery/variants', autoDiscoverModelVariants);
+
   // Layered Modular API Router (Express -> Controller -> Service -> Repository -> Prisma ORM)
   app.use('/api', apiRoutes);
 
   // 404 handler for unmatched /api routes to prevent Vite fallback HTML response
   app.use('/api', (req, res) => {
-    res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
+    res.status(404).json({
+      success: false,
+      error: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
   });
 
   // Global Error Handler

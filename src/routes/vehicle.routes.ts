@@ -21,6 +21,8 @@ router.get('/models', getModels);
 router.post('/create', createVehicle);
 router.post('/oem/auto-discover', autoDiscoverOem);
 router.post('/model/auto-discover-variants', autoDiscoverModelVariants);
+router.post('/discovery/oem', autoDiscoverOem);
+router.post('/discovery/variants', autoDiscoverModelVariants);
 
 // Canonical Identity endpoints
 router.get('/canonical', getCanonicalIdentities);

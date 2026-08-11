@@ -72,6 +72,51 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [isDiscoveringVariants, setIsDiscoveringVariants] = useState<boolean>(false);
   const [discoveryNotice, setDiscoveryNotice] = useState<string | null>(null);
 
+  /** Try multiple discovery URLs — older deploys only had /api/vehicles/...; static hosts may HTML-404 /api/v1. */
+  const postDiscoveryJson = async (paths: string[], body: Record<string, string>) => {
+    let lastError: Error | null = null;
+
+    for (const path of paths) {
+      let res: Response;
+      try {
+        res = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      } catch (networkErr: any) {
+        lastError = new Error(networkErr?.message || `Network error calling ${path}`);
+        continue;
+      }
+
+      const raw = await res.text();
+      let json: any = null;
+      try {
+        json = raw ? JSON.parse(raw) : null;
+      } catch {
+        lastError = new Error(`Discovery API returned non-JSON response (HTTP ${res.status}).`);
+        // HTML/static 404 or SPA fallback — try the next registered path
+        if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 502) {
+          continue;
+        }
+        throw lastError;
+      }
+
+      if (res.status === 404) {
+        lastError = new Error(json?.error || `Not found at ${path}`);
+        continue;
+      }
+
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.error || json?.details || `Discovery failed with HTTP ${res.status}`);
+      }
+
+      return json;
+    }
+
+    throw lastError || new Error('Discovery API unavailable on all known endpoints.');
+  };
+
   const handleAutoDiscoverOem = async (oemName: string) => {
     if (!oemName?.trim()) {
       setDiscoveryNotice('Select a manufacturer before running OEM discovery.');
@@ -80,23 +125,16 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsDiscoveringOem(true);
     setDiscoveryNotice(null);
     try {
-      const res = await fetch('/api/v1/oem/auto-discover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ oem_name: oemName.trim() }),
-      });
-
-      const raw = await res.text();
-      let json: any = null;
-      try {
-        json = raw ? JSON.parse(raw) : null;
-      } catch {
-        throw new Error(`Discovery API returned non-JSON response (HTTP ${res.status}).`);
-      }
-
-      if (!res.ok || json?.success === false) {
-        throw new Error(json?.error || json?.details || `Discovery failed with HTTP ${res.status}`);
-      }
+      const json = await postDiscoveryJson(
+        [
+          '/api/v1/oem/auto-discover',
+          '/api/vehicles/oem/auto-discover',
+          '/api/discovery/oem',
+          '/api/v1/discovery/oem',
+          '/api/vehicles/discovery/oem',
+        ],
+        { oem_name: oemName.trim() }
+      );
 
       const count = Number(json?.discovered_count || 0);
       const label = json?.oem_name || oemName;
@@ -131,23 +169,16 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsDiscoveringVariants(true);
     setDiscoveryNotice(null);
     try {
-      const res = await fetch('/api/v1/model/auto-discover-variants', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ oem_name: oemName.trim(), model_name: modelName.trim() }),
-      });
-
-      const raw = await res.text();
-      let json: any = null;
-      try {
-        json = raw ? JSON.parse(raw) : null;
-      } catch {
-        throw new Error(`Variant discovery API returned non-JSON response (HTTP ${res.status}).`);
-      }
-
-      if (!res.ok || json?.success === false) {
-        throw new Error(json?.error || json?.details || `Variant discovery failed with HTTP ${res.status}`);
-      }
+      const json = await postDiscoveryJson(
+        [
+          '/api/v1/model/auto-discover-variants',
+          '/api/vehicles/model/auto-discover-variants',
+          '/api/discovery/variants',
+          '/api/v1/discovery/variants',
+          '/api/vehicles/discovery/variants',
+        ],
+        { oem_name: oemName.trim(), model_name: modelName.trim() }
+      );
 
       const count = Number(json?.discovered_count || 0);
       setDiscoveryNotice(
