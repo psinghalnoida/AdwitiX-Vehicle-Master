@@ -11,7 +11,8 @@ import {
   PlusCircle,
   KeyRound,
   Unlock,
-  RefreshCw
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
 import {
   Manufacturer,
@@ -45,6 +46,7 @@ import { PublicValuationQuery } from './components/PublicValuationQuery';
 import { AddRecordModal } from './components/AddRecordModal';
 import { DetailModal } from './components/DetailModal';
 import { AdminAuthModal } from './components/AdminAuthModal';
+import { fetchApi, getApiSetupHelp, getApiTargetLabel, safeFetchApiJson } from './lib/api';
 
 export default function App() {
   const [manufacturers, setManufacturers] = useState<Manufacturer[]>(INITIAL_MANUFACTURERS);
@@ -56,7 +58,8 @@ export default function App() {
   const [customFlatRecords, setCustomFlatRecords] = useState<FlatVehicleRecord[]>([]);
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
   const [isFetchingData, setIsFetchingData] = useState<boolean>(false);
-  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(new Date());
+  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(null);
+  const [backendNotice, setBackendNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('public_query');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -76,35 +79,47 @@ export default function App() {
   const fetchLiveData = async () => {
     setIsFetchingData(true);
     try {
-      const safeFetchJson = async (url: string) => {
-        try {
-          const r = await fetch(url);
-          if (!r.ok) return null;
-          const contentType = r.headers.get('content-type');
-          if (contentType && contentType.includes('application/json')) {
-            return await r.json();
-          }
-          return null;
-        } catch {
-          return null;
-        }
-      };
-
       const [mfgRes, modRes, varRes, specRes] = await Promise.all([
-        safeFetchJson('/api/v1/manufacturers'),
-        safeFetchJson('/api/v1/models'),
-        safeFetchJson('/api/v1/variants'),
-        safeFetchJson('/api/v1/specifications'),
+        safeFetchApiJson('/api/v1/manufacturers'),
+        safeFetchApiJson('/api/v1/models'),
+        safeFetchApiJson('/api/v1/variants'),
+        safeFetchApiJson('/api/v1/specifications'),
       ]);
 
-      if (mfgRes?.data?.length) setManufacturers(mfgRes.data);
-      if (modRes?.data?.length) setModels(modRes.data);
-      if (varRes?.data?.length) setVariants(varRes.data);
-      if (specRes?.data?.length) setSpecifications(specRes.data);
-      setIsLiveConnected(true);
-      setLastFetchTime(new Date());
+      if (mfgRes.data?.data?.length) setManufacturers(mfgRes.data.data);
+      if (modRes.data?.data?.length) setModels(modRes.data.data);
+      if (varRes.data?.data?.length) setVariants(varRes.data.data);
+      if (specRes.data?.data?.length) setSpecifications(specRes.data.data);
+
+      const failedResources = [
+        mfgRes.error ? 'manufacturers' : null,
+        modRes.error ? 'models' : null,
+        varRes.error ? 'variants' : null,
+        specRes.error ? 'specifications' : null,
+      ].filter(Boolean);
+
+      const hasSuccessfulResponse = [mfgRes, modRes, varRes, specRes].some(res => !res.error);
+
+      if (hasSuccessfulResponse) {
+        setIsLiveConnected(true);
+        setLastFetchTime(new Date());
+        setBackendNotice(
+          failedResources.length
+            ? `Some live catalog endpoints failed (${failedResources.join(', ')}). Showing bundled demo data where needed. API target: ${getApiTargetLabel()}. ${getApiSetupHelp()}`
+            : null
+        );
+      } else {
+        setIsLiveConnected(false);
+        setBackendNotice(
+          `Live backend unavailable. Showing bundled demo catalog data instead of fresh server data. API target: ${getApiTargetLabel()}. ${getApiSetupHelp()}`
+        );
+      }
     } catch (err) {
       console.warn('Live backend data connection status:', err);
+      setIsLiveConnected(false);
+      setBackendNotice(
+        `Live backend unavailable. Showing bundled demo catalog data instead of fresh server data. API target: ${getApiTargetLabel()}. ${getApiSetupHelp()}`
+      );
     } finally {
       setIsFetchingData(false);
     }
@@ -147,7 +162,7 @@ export default function App() {
 
     // Send to live server API
     try {
-      const res = await fetch('/api/v1/records', {
+      const res = await fetchApi('/api/v1/records', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newRecord)
@@ -257,6 +272,36 @@ export default function App() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+        {backendNotice && (
+          <div className="bg-amber-950/70 border border-amber-500/40 rounded-2xl p-4 text-amber-100 shadow-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-300 flex-shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold">
+                    Live API sync is unavailable right now.
+                  </p>
+                  <p className="text-xs text-amber-100/90">
+                    {backendNotice}
+                  </p>
+                  {lastFetchTime && (
+                    <p className="text-[11px] text-amber-200/80">
+                      Last successful refresh: {lastFetchTime.toLocaleString('en-IN')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                onClick={() => { void fetchLiveData(); }}
+                disabled={isFetchingData}
+                className="inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 text-xs font-bold px-3.5 py-2 rounded-xl transition"
+              >
+                <RefreshCw className={`w-4 h-4 ${isFetchingData ? 'animate-spin' : ''}`} />
+                <span>{isFetchingData ? 'Retrying...' : 'Retry API'}</span>
+              </button>
+            </div>
+          </div>
+        )}
         
         {/* PUBLIC FRONT-END TAB 1: Public Valuation Query */}
         {activeTab === 'public_query' && (

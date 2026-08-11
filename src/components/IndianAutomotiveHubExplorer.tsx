@@ -21,6 +21,7 @@ import {
   Radio
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { fetchApi, getApiSetupHelp } from '../lib/api';
 
 interface IndianAutomotiveHubExplorerProps {
   onIngestRecord: (record: FlatVehicleRecord) => void;
@@ -137,7 +138,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
     const urlOrQuery = overrideUrl || carwaleTarget;
 
     try {
-      const res = await fetch('/api/v1/carwale/scrape', {
+      const res = await fetchApi('/api/v1/carwale/scrape', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: urlOrQuery }),
@@ -154,7 +155,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
       }
     } catch (err: any) {
       console.error('CarWale Scrape error:', err);
-      setCarwaleError('Failed to scrape CarWale website. Check server logs.');
+      setCarwaleError(`Failed to scrape CarWale website. ${getApiSetupHelp()}`);
     } finally {
       setIsScrapingCarWale(false);
     }
@@ -174,7 +175,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
       if (seatsFilter !== 'All') params.append('seats', seatsFilter);
       if (targetType !== 'All') params.append('vehicle_type', targetType);
 
-      const res = await fetch(`/api/v1/indian-automotive-hub/search?${params.toString()}`);
+      const res = await fetchApi(`/api/v1/indian-automotive-hub/search?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`HTTP error! status: ${res.status}`);
       }
@@ -186,7 +187,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
       }
     } catch (err: any) {
       console.error('Failed to query Indian Automotive Data Hub API:', err);
-      setErrorMsg('Could not fetch data from Indian Automotive Hub API. Please try again.');
+      setErrorMsg(`Could not fetch data from Indian Automotive Hub API. ${getApiSetupHelp()}`);
     } finally {
       setIsLoadingHub(false);
     }
@@ -195,7 +196,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
   const handleIngestCarWaleVariant = async (model: CarWaleScrapedModel, variant: CarWaleScrapedVariant) => {
     const key = `carwale_${model.model_name}_${variant.variant_name}`;
     try {
-      const res = await fetch('/api/v1/carwale/ingest', {
+      const res = await fetchApi('/api/v1/carwale/ingest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, variant }),
@@ -210,14 +211,14 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
       }
     } catch (err) {
       console.error('Ingest error:', err);
-      alert('Failed to ingest record into Master Database.');
+      alert(`Failed to ingest record into Master Database. ${getApiSetupHelp()}`);
     }
   };
 
   const handleIngestVariant = async (car: IndianCarSearchResult, variant: IndianCarVariant) => {
     const key = `${car.model_name}_${variant.variant_name}`;
     try {
-      const res = await fetch('/api/v1/indian-automotive-hub/ingest', {
+      const res = await fetchApi('/api/v1/indian-automotive-hub/ingest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ car, variant }),
@@ -232,7 +233,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
       }
     } catch (err) {
       console.error('Ingest error:', err);
-      alert('Failed to ingest record into Master Database.');
+      alert(`Failed to ingest record into Master Database. ${getApiSetupHelp()}`);
     }
   };
 
@@ -341,7 +342,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
                   onClick={async () => {
                     setIsScrapingCarWale(true);
                     try {
-                      const res = await fetch('/api/scheduler/daily-scan', {
+                      const res = await fetchApi('/api/scheduler/daily-scan', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ scheduledTime: '24-Hour Automated Cycle' }),
@@ -353,6 +354,7 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
                       }
                     } catch (e) {
                       console.error('Trigger 24h scan error:', e);
+                      setCarwaleError(`Failed to trigger 24-hour scan. ${getApiSetupHelp()}`);
                     } finally {
                       setIsScrapingCarWale(false);
                     }
@@ -824,4 +826,3 @@ export const IndianAutomotiveHubExplorer: React.FC<IndianAutomotiveHubExplorerPr
     </div>
   );
 };
-

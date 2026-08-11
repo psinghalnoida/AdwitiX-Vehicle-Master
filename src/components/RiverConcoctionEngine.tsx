@@ -46,6 +46,7 @@ import {
   INITIAL_VALUATION_HISTORY,
   INITIAL_SYSTEM_ALERTS
 } from '../data/riverData';
+import { fetchApi, getApiSetupHelp, getApiTargetLabel, safeFetchApiJson } from '../lib/api';
 
 interface RiverConcoctionEngineProps {
   records: FlatVehicleRecord[];
@@ -63,6 +64,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   const [lastUpdatedTimestamp, setLastUpdatedTimestamp] = useState<string>('');
   const [autoUpdateActive, setAutoUpdateActive] = useState<boolean>(true);
   const [isLiveSyncing, setIsLiveSyncing] = useState<boolean>(false);
+  const [apiNotice, setApiNotice] = useState<string | null>(null);
   const [showFeedModal, setShowFeedModal] = useState<boolean>(false);
   const [isSavingFeed, setIsSavingFeed] = useState<boolean>(false);
   const [feedModalForm, setFeedModalForm] = useState<Partial<CommodityRiverFeed>>({
@@ -75,27 +77,13 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   // Re-usable Live Fetch function
   const fetchRiverData = async () => {
     try {
-      const safeFetchJson = async (url: string) => {
-        try {
-          const r = await fetch(url);
-          if (!r.ok) return null;
-          const contentType = r.headers.get('content-type');
-          if (contentType && contentType.includes('application/json')) {
-            return await r.json();
-          }
-          return null;
-        } catch {
-          return null;
-        }
-      };
-
       const [feedsRes, histRes] = await Promise.all([
-        safeFetchJson('/api/v1/export/river-feed'),
-        safeFetchJson('/api/v1/export/valuation-history'),
+        safeFetchApiJson('/api/v1/export/river-feed'),
+        safeFetchApiJson('/api/v1/export/valuation-history'),
       ]);
 
-      const feedList = feedsRes?.data || feedsRes?.feeds || [];
-      const histList = histRes?.data || histRes?.history || [];
+      const feedList = feedsRes.data?.data || feedsRes.data?.feeds || [];
+      const histList = histRes.data?.data || histRes.data?.history || [];
 
       if (feedList.length > 0) {
         setCommodityFeeds(feedList);
@@ -104,10 +92,32 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
       }
       if (histList.length > 0) {
         setValuationHistory(histList);
+      } else {
+        setValuationHistory(INITIAL_VALUATION_HISTORY);
       }
-      setLastUpdatedTimestamp(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST');
+
+      const failedSources = [
+        feedsRes.error ? 'river feed' : null,
+        histRes.error ? 'valuation history' : null,
+      ].filter(Boolean);
+
+      if (failedSources.length > 0) {
+        setApiNotice(
+          `Could not refresh ${failedSources.join(' and ')} from ${getApiTargetLabel()}. Showing bundled demo data where needed. ${getApiSetupHelp()}`
+        );
+      } else {
+        setApiNotice(null);
+      }
+      if (failedSources.length < 2) {
+        setLastUpdatedTimestamp(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST');
+      }
     } catch (err) {
       console.error('Failed to load live river/valuation data:', err);
+      setCommodityFeeds(INITIAL_COMMODITY_FEEDS);
+      setValuationHistory(INITIAL_VALUATION_HISTORY);
+      setApiNotice(
+        `Live river backend unavailable. Showing bundled demo data instead. API target: ${getApiTargetLabel()}. ${getApiSetupHelp()}`
+      );
     }
   };
 
@@ -130,8 +140,8 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   const [selectedVariantId, setSelectedVariantId] = useState<string>(records[0]?.Variant_ID || '');
 
   // Module D state: History & Alerts
-  const [valuationHistory, setValuationHistory] = useState<ValuationHistoryRecord[]>([]);
-  const [systemAlerts, setSystemAlerts] = useState<SystemAlertRecord[]>([]);
+  const [valuationHistory, setValuationHistory] = useState<ValuationHistoryRecord[]>(INITIAL_VALUATION_HISTORY);
+  const [systemAlerts, setSystemAlerts] = useState<SystemAlertRecord[]>(INITIAL_SYSTEM_ALERTS);
 
   // Scraper & Ingestion Simulation States
   const [isModuleAScanning, setIsModuleAScanning] = useState<boolean>(false);
@@ -171,7 +181,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
       }));
 
       // Persist directly to MySQL database
-      const res = await fetch('/api/v1/export/river-feed/bulk', {
+      const res = await fetchApi('/api/v1/export/river-feed/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ feeds: updatedFeeds }),
@@ -189,7 +199,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
         };
         setSystemAlerts(prev => [newAlert, ...prev]);
       } else {
-        alert('Could not persist updated feeds to MySQL database.');
+        alert(`Could not persist updated feeds to MySQL database. ${getApiSetupHelp()}`);
       }
     } catch (err) {
       console.error('Module B ingestion error:', err);
@@ -202,7 +212,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   const handleTriggerLiveGeminiSync = async () => {
     setIsLiveSyncing(true);
     try {
-      const res = await fetch('/api/v1/scheduler/daily-scan', {
+      const res = await fetchApi('/api/v1/scheduler/daily-scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scheduledTime: new Date().toLocaleTimeString('en-IN') + ' IST', market: 'Global' }),
@@ -225,6 +235,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
       }
     } catch (err) {
       console.error('Gemini sync error:', err);
+      alert(`Gemini sync could not reach the backend. ${getApiSetupHelp()}`);
     } finally {
       setIsLiveSyncing(false);
     }
@@ -239,7 +250,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
     }
     setIsSavingFeed(true);
     try {
-      const res = await fetch('/api/v1/export/river-feed', {
+      const res = await fetchApi('/api/v1/export/river-feed', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -264,11 +275,11 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
           quality_grade: 'IS 2549 Commercial Grade',
         });
       } else {
-        alert('Failed to save feed to MySQL.');
+        alert(`Failed to save feed to MySQL. ${getApiSetupHelp()}`);
       }
     } catch (err) {
       console.error('Failed to save feed modal:', err);
-      alert('Error updating commodity feed in database.');
+      alert(`Error updating commodity feed in database. ${getApiSetupHelp()}`);
     } finally {
       setIsSavingFeed(false);
     }
@@ -403,6 +414,17 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
 
   return (
     <div className="space-y-6">
+      {apiNotice && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/50 p-4 text-amber-100 shadow-lg">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-300 flex-shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">Live River backend unavailable</p>
+              <p className="text-xs text-amber-100/90">{apiNotice}</p>
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* System Banner & River Logic Workflow Header */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/80 border border-slate-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden">

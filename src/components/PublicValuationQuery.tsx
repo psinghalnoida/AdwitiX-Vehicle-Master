@@ -28,6 +28,7 @@ import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { FlatVehicleRecord, CommodityRiverFeed } from '../types';
 import { INITIAL_COMMODITY_FEEDS, INITIAL_MATERIAL_ARCHETYPES } from '../data/riverData';
+import { fetchApi, getApiSetupHelp } from '../lib/api';
 
 interface PublicValuationQueryProps {
   records: FlatVehicleRecord[];
@@ -76,7 +77,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsDiscoveringOem(true);
     setDiscoveryNotice(null);
     try {
-      const res = await fetch('/api/v1/oem/auto-discover', {
+      const res = await fetchApi('/api/v1/oem/auto-discover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ oem_name: oemName }),
@@ -92,7 +93,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
       }
     } catch (err) {
       console.error('Auto-discovery error:', err);
-      setDiscoveryNotice('Error triggering dynamic OEM discovery engine.');
+      setDiscoveryNotice(`Error triggering dynamic OEM discovery engine. ${getApiSetupHelp()}`);
     } finally {
       setIsDiscoveringOem(false);
     }
@@ -103,7 +104,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsDiscoveringVariants(true);
     setDiscoveryNotice(null);
     try {
-      const res = await fetch('/api/v1/model/auto-discover-variants', {
+      const res = await fetchApi('/api/v1/model/auto-discover-variants', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ oem_name: oemName, model_name: modelName }),
@@ -119,7 +120,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
       }
     } catch (err) {
       console.error('Variant discovery error:', err);
-      setDiscoveryNotice('Error triggering dynamic model variant discovery engine.');
+      setDiscoveryNotice(`Error triggering dynamic model variant discovery engine. ${getApiSetupHelp()}`);
     } finally {
       setIsDiscoveringVariants(false);
     }
@@ -130,7 +131,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   // Load Live Commodity River Feeds from Backend
   useEffect(() => {
     let isMounted = true;
-    fetch('/api/v1/export/river-feed')
+    fetchApi('/api/v1/export/river-feed')
       .then(r => {
         if (!r.ok) return null;
         const contentType = r.headers.get('content-type');
@@ -284,7 +285,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsCertificateOpen(true);
     // Sync certificate live to backend valuation history
     try {
-      fetch('/api/v1/export/valuation-history', {
+      fetchApi('/api/v1/export/valuation-history', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1008,4 +1009,3 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     </div>
   );
 };
-

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { FlatVehicleRecord, Manufacturer } from '../types';
 import { useMarket } from '../context/MarketContext';
 import { generateVehicleMasterCSV, generateResearchSummaryMD, generateManufacturersCheckedMD } from '../data/vehicleData';
-import { Download, Copy, Check, FileCode, FileSpreadsheet, FileText, Database, ShieldCheck, Globe } from 'lucide-react';
+import { Download, Copy, Check, FileCode, FileSpreadsheet, FileText, Database, ShieldCheck, Globe, AlertTriangle } from 'lucide-react';
+import { fetchApi, getApiSetupHelp, getApiTargetLabel, getApiUrl, isApiBaseUrlConfigured } from '../lib/api';
 
 interface DeliverablesManagerProps {
   records: FlatVehicleRecord[];
@@ -231,14 +232,14 @@ curl -X GET "${window.location.origin}/api/v1/export/master-data?format=json" -H
 
   const handleRunTestApi = async (endpoint: string, method: string = 'GET', body?: any) => {
     setIsTestingApi(true);
-    setApiTestResult('Executing live API request to server...');
+    setApiTestResult(`Executing live API request to ${getApiUrl(endpoint)} ...`);
     try {
       const opts: RequestInit = { method };
       if (body) {
         opts.headers = { 'Content-Type': 'application/json' };
         opts.body = JSON.stringify(body);
       }
-      const res = await fetch(endpoint, opts);
+      const res = await fetchApi(endpoint, opts);
       const contentType = res.headers.get('content-type');
       let resultText = '';
       if (contentType && contentType.includes('application/json')) {
@@ -247,9 +248,12 @@ curl -X GET "${window.location.origin}/api/v1/export/master-data?format=json" -H
       } else {
         resultText = await res.text();
       }
+      if (!res.ok) {
+        resultText = `Request failed (${res.status} ${res.statusText}) against ${getApiUrl(endpoint)}\n\n${resultText}\n\n${getApiSetupHelp()}`;
+      }
       setApiTestResult(resultText);
     } catch (err: any) {
-      setApiTestResult(`API Request Error: ${err.message}`);
+      setApiTestResult(`API Request Error against ${getApiUrl(endpoint)}: ${err.message}\n\n${getApiSetupHelp()}`);
     } finally {
       setIsTestingApi(false);
     }
@@ -367,8 +371,16 @@ curl -X GET "${window.location.origin}/api/v1/export/master-data?format=json" -H
               <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
               Live API Pipeline Console
             </h3>
-            <span className="text-xs text-slate-400 font-mono">Status: Server Online (Port 3000)</span>
+            <span className="text-xs text-slate-400 font-mono">API Target: {getApiTargetLabel()}</span>
           </div>
+          {!isApiBaseUrlConfigured && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-950/40 p-3 text-xs text-amber-100">
+              <AlertTriangle className="w-4 h-4 text-amber-300 mt-0.5 flex-shrink-0" />
+              <span>
+                This frontend is currently using same-origin <code>/api</code> routes. For a Vercel-hosted demo, set <code>VITE_API_BASE_URL</code> to the deployed backend origin so these test calls do not hit the static frontend host.
+              </span>
+            </div>
+          )}
           <p className="text-xs text-slate-300">
             Click any button below to trigger a live REST API call directly to the ADWITIX backend server and inspect the JSON response:
           </p>

@@ -99,6 +99,15 @@ Create a `.env` file in the project root:
 ```env
 GEMINI_API_KEY=your_google_gemini_api_key_here
 PORT=3000
+VITE_API_BASE_URL=
+```
+
+`VITE_API_BASE_URL` is optional for local development. Leave it blank when the frontend and Express API are served together by `npm run dev`.
+
+If you deploy the frontend separately (for example on Vercel) you **must** set `VITE_API_BASE_URL` to the public origin of the deployed backend API, such as:
+
+```env
+VITE_API_BASE_URL=https://your-backend.example.com
 ```
 
 ### 4. Running the Development Server
@@ -177,6 +186,14 @@ gcloud run deploy adwitix-vehicle-master \
   --allow-unauthenticated \
   --set-env-vars GEMINI_API_KEY=your_gemini_api_key
 ```
+
+### Vercel Frontend Demo Configuration
+
+If the React frontend is deployed to Vercel without the Express backend in the same deployment, browser requests to relative paths like `/api/v1/...` will fail. Configure the Vercel project with:
+
+- `VITE_API_BASE_URL=https://<your-backend-origin>`
+
+The app will continue to use same-origin `/api` routes locally when this variable is blank, but the hosted demo should point at a reachable backend origin.
 
 ---
 
