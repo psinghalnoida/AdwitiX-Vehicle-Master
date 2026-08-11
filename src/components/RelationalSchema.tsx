@@ -170,10 +170,10 @@ export const RelationalSchema: React.FC<RelationalSchemaProps> = ({
               {modelVariants.length === 0 ? (
                 <p className="text-xs text-slate-500 py-4 text-center">No variants added for this model.</p>
               ) : (
-                modelVariants.map(v => {
+                modelVariants.map((v, idx) => {
                   const spec = specifications.find(s => s.Variant_ID === v.Variant_ID);
                   return (
-                    <div key={v.Variant_ID} className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
+                    <div key={`${v.Variant_ID}_${idx}`} className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
                       <div className="flex justify-between items-center">
                         <span className="font-bold text-white">{v.Variant_Name}</span>
                         <span className="text-[10px] font-mono text-purple-300 bg-slate-950 px-1.5 py-0.5 rounded">{v.Variant_ID}</span>

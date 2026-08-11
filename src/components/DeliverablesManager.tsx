@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { FlatVehicleRecord, Manufacturer } from '../types';
+import { useMarket } from '../context/MarketContext';
 import { generateVehicleMasterCSV, generateResearchSummaryMD, generateManufacturersCheckedMD } from '../data/vehicleData';
-import { Download, Copy, Check, FileCode, FileSpreadsheet, FileText, Database, ShieldCheck } from 'lucide-react';
+import { Download, Copy, Check, FileCode, FileSpreadsheet, FileText, Database, ShieldCheck, Globe } from 'lucide-react';
 
 interface DeliverablesManagerProps {
   records: FlatVehicleRecord[];
@@ -16,6 +17,7 @@ export const DeliverablesManager: React.FC<DeliverablesManagerProps> = ({
   manufacturers,
   modelsCount,
 }) => {
+  const { activeMarket } = useMarket();
   const [activeDeliverable, setActiveDeliverable] = useState<ActiveDeliverable>('vehicle_master_csv');
   const [copied, setCopied] = useState<boolean>(false);
   const [apiTestResult, setApiTestResult] = useState<string | null>(null);
@@ -44,7 +46,7 @@ CREATE TABLE IF NOT EXISTS \`vehicle_manufacturers\` (
   \`manufacturer_id\` VARCHAR(32) NOT NULL,
   \`manufacturer_name\` VARCHAR(128) NOT NULL,
   \`website\` VARCHAR(255) NOT NULL,
-  \`country\` VARCHAR(64) NOT NULL DEFAULT 'India',
+  \`country\` VARCHAR(64) NOT NULL DEFAULT 'Global',
   \`category\` VARCHAR(64) NOT NULL,
   \`oem_status\` VARCHAR(64) NOT NULL DEFAULT 'Active Operational',
   \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -86,6 +88,7 @@ CREATE TABLE IF NOT EXISTS \`vehicle_variants\` (
   \`battery_capacity_kwh\` VARCHAR(32) DEFAULT NULL,
   \`status\` VARCHAR(32) NOT NULL DEFAULT 'Current',
   \`source\` VARCHAR(255) DEFAULT NULL,
+  \`source_confidence\` VARCHAR(64) NOT NULL DEFAULT 'OEM_OFFICIAL',
   \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (\`variant_id\`),
   KEY \`idx_variant_model\` (\`model_id\`),

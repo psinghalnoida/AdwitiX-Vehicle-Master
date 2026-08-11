@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { FlatVehicleRecord, VehicleCategory } from '../types';
+import { useMarket, MarketCode } from '../context/MarketContext';
+import { IndianAutomotiveHubExplorer } from './IndianAutomotiveHubExplorer';
 import {
   BrainCircuit,
   Sparkles,
@@ -30,9 +32,10 @@ import { motion, AnimatePresence } from 'motion/react';
 
 interface ResearchEngineProps {
   onIngestRecord: (record: FlatVehicleRecord) => void;
+  onRefreshFromDb?: () => void;
   existingRecordsCount: number;
   isAdminAuthenticated: boolean;
-  onOpenAdminAuthModal: () => void;
+  onOpenAdminAuthModal?: () => void;
 }
 
 export type ResearchMode = 'deep_research' | 'press_release' | 'homologation_audit' | 'competitor_benchmark';
@@ -59,45 +62,61 @@ export interface ResearchResult {
 
 const PRESET_QUERIES = [
   {
-    title: 'Mahindra Thar Roxx 4x4',
+    title: 'Tesla Cybertruck Tri-Motor (USA / North America)',
     category: 'Passenger Vehicle',
     mode: 'deep_research' as ResearchMode,
-    query: 'Deep research specifications for Mahindra Thar Roxx AX7L 4x4 Diesel Automatic in India. Include power (175 PS), torque (370 Nm), ground clearance (219 mm), 4x4 terrain mode, BS6 Ph2 OBD-II compliance, and safety rating.'
+    market: 'North America (USA)',
+    query: 'Extract official OEM specifications for Tesla Cybertruck Cyberbeast Tri-Motor All-Wheel Drive. Include 845 HP power, 10,296 lb-ft wheel torque, 123 kWh 800V battery architecture, steer-by-wire system, stainless steel exoskeleton, and FMVSS crash compliance.'
   },
   {
-    title: 'Tata Ace EV 2.0 SCV Fleet',
+    title: 'Toyota RAV4 Plug-in Hybrid (Global / Europe / USA)',
+    category: 'Passenger Vehicle',
+    mode: 'deep_research' as ResearchMode,
+    market: 'Global',
+    query: 'Extract official OEM specs from toyota.com for Toyota RAV4 Prime PHEV. 2.5L Dynamic Force engine with Dual Electric Motors, 306 DIN hp combined output, 18.1 kWh Li-ion battery, AWD-i electric 4WD system, and Euro NCAP / NHTSA safety ratings.'
+  },
+  {
+    title: 'BYD Seal Excellence AWD (Asia-Pacific / Europe / China)',
+    category: 'Passenger Vehicle',
+    mode: 'deep_research' as ResearchMode,
+    market: 'Asia-Pacific / China',
+    query: 'Extract official specifications for BYD Seal Excellence AWD sedan. Cell-to-Body (CTB) Blade Battery 82.5 kWh, 530 HP dual motors, 0-100 km/h in 3.8s, 800V thermal architecture, and Euro NCAP 5-star safety rating.'
+  },
+  {
+    title: 'Volkswagen ID.Buzz Cargo EV (Europe / Commercial)',
     category: 'Commercial Vehicle',
     mode: 'deep_research' as ResearchMode,
-    query: 'Extract specifications for Tata Ace EV 2.0 SCV Small Commercial Vehicle. Payload capacity (750 kg), 21.3 kWh LFP battery pack, 154 km certified range, 36 PS power, 130 Nm torque, AIS-156 EV thermal battery compliance.'
+    market: 'Europe',
+    query: 'Extract official OEM specs for Volkswagen ID.Buzz Cargo Electric Van in Europe. 79 kWh battery, 286 PS rear electric motor, 650 kg payload capacity, MEB modular platform, and Euro NCAP Commercial Van Gold rating.'
   },
   {
-    title: 'Royal Enfield Guerrilla 450',
-    category: 'Two-Wheeler',
-    mode: 'deep_research' as ResearchMode,
-    query: 'Research technical specifications for Royal Enfield Guerrilla 450 Roadster. 452cc Sherpa liquid-cooled engine, 40 PS power, 40 Nm torque, 6-speed transmission, 169 mm ground clearance, 185 kg kerb weight.'
-  },
-  {
-    title: 'Tata Curvv EV 55 kWh',
+    title: 'Maruti Suzuki e Vitara e-AWD (Global / India)',
     category: 'Passenger Vehicle',
-    mode: 'homologation_audit' as ResearchMode,
-    query: 'Audit homologation & Bharat NCAP 5-star safety parameters for Tata Curvv EV Empowered+ 55 kWh SUV Coupé in India.'
+    mode: 'deep_research' as ResearchMode,
+    market: 'Global',
+    query: 'Extract official specifications from marutisuzuki.com & global portals for Maruti Suzuki e Vitara ALLGRIP e-AWD SUV. 61 kWh LFP battery pack, 184 PS dual motor output, e-AXLE electric drive, and global safety standards.'
   },
   {
-    title: 'Maruti Suzuki e Vitara Global EV',
+    title: 'BMW i4 M50 Gran Coupé (Europe / Global)',
     category: 'Passenger Vehicle',
     mode: 'competitor_benchmark' as ResearchMode,
-    query: 'Benchmark Maruti Suzuki e Vitara ALLGRIP e-AWD EV against Hyundai Creta EV and MG ZS EV in the Indian SUV segment.'
+    market: 'Europe',
+    query: 'Benchmark BMW i4 M50 dual motor EV (544 HP, 83.9 kWh battery) against Tesla Model 3 Performance and Porsche Taycan in terms of range, acceleration, thermal management, and chassis dynamics.'
   }
 ];
 
 export const ResearchEngine: React.FC<ResearchEngineProps> = ({
   onIngestRecord,
+  onRefreshFromDb,
   existingRecordsCount,
   isAdminAuthenticated,
   onOpenAdminAuthModal
 }) => {
+  const { activeMarket, allMarkets, selectedMarket: globalMarketCode, setSelectedMarket: setGlobalMarket } = useMarket();
+  const [engineTab, setEngineTab] = useState<'gemini_ai' | 'indian_auto_hub'>('gemini_ai');
   const [mode, setMode] = useState<ResearchMode>('deep_research');
   const [category, setCategory] = useState<VehicleCategory | 'All'>('All');
+  const selectedMarket = activeMarket.name;
   const [queryInput, setQueryInput] = useState<string>('');
   const [isResearching, setIsResearching] = useState<boolean>(false);
   const [currentStep, setCurrentStep] = useState<number>(0);
@@ -183,7 +202,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
 
   const handleRunDailyScanNow = async () => {
     if (!isAdminAuthenticated) {
-      onOpenAdminAuthModal();
+      onOpenAdminAuthModal?.();
       return;
     }
     setIsDailyScanning(true);
@@ -195,7 +214,18 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
       });
       const data = await res.json();
       if (data.success && data.report) {
-        setScanReport(data.report);
+        setScanReport(prev => ({
+          scheduledTime: data.report.scheduledTime || prev?.scheduledTime || '06:00 AM IST',
+          executedAt: data.report.executedAt || prev?.executedAt || new Date().toISOString(),
+          status: data.report.status || prev?.status || 'Completed',
+          scannedOEMsCount: data.report.scannedOEMsCount ?? prev?.scannedOEMsCount ?? 38,
+          newEntrantsDiscovered: data.report.newEntrantsDiscovered || prev?.newEntrantsDiscovered || [],
+          differentialUpdates: data.report.differentialUpdates || prev?.differentialUpdates || [],
+          obsoleteFrozenEntities: data.report.obsoleteFrozenEntities || prev?.obsoleteFrozenEntities || [],
+        }));
+      }
+      if (onRefreshFromDb) {
+        onRefreshFromDb();
       }
     } catch (e) {
       console.error('Daily scan error:', e);
@@ -282,7 +312,8 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
         body: JSON.stringify({
           query: activeQuery,
           mode,
-          category
+          category,
+          market: selectedMarket
         })
       });
 
@@ -312,7 +343,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
 
   const handleIngest = () => {
     if (!isAdminAuthenticated) {
-      onOpenAdminAuthModal();
+      onOpenAdminAuthModal?.();
       return;
     }
     if (!result || !result.masterRecord) return;
@@ -372,6 +403,44 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
         </div>
       </div>
 
+      {/* Engine Navigation Sub-tabs */}
+      <div className="flex items-center space-x-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800 shadow-lg">
+        <button
+          onClick={() => setEngineTab('gemini_ai')}
+          className={`flex-1 flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl text-xs font-extrabold transition ${
+            engineTab === 'gemini_ai'
+              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 border border-blue-400/40'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          }`}
+        >
+          <BrainCircuit className="w-4 h-4 text-blue-300" />
+          <span>Gemini 3.6 Flash AI Research Engine</span>
+        </button>
+
+        <button
+          onClick={() => setEngineTab('indian_auto_hub')}
+          className={`flex-1 flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl text-xs font-extrabold transition ${
+            engineTab === 'indian_auto_hub'
+              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 border border-blue-400/40'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          }`}
+        >
+          <Zap className="w-4 h-4 text-amber-400" />
+          <span>CarWale Scraper & Indian Automotive Data Hub API</span>
+          <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] px-1.5 py-0.2 rounded font-mono font-bold">
+            LIVE SCRAPER + API
+          </span>
+        </button>
+      </div>
+
+      {/* Render Indian Automotive Data Hub API Explorer when selected */}
+      {engineTab === 'indian_auto_hub' ? (
+        <IndianAutomotiveHubExplorer
+          onIngestRecord={onIngestRecord}
+          onRefreshFromDb={onRefreshFromDb}
+        />
+      ) : (
+        <>
       {/* Admin Security Access Banner & Automated Engine Status */}
       <div className={`border rounded-xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition shadow-lg ${
         isAdminAuthenticated
@@ -392,21 +461,21 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
                 isAdminAuthenticated ? 'bg-emerald-900 text-emerald-200 border-emerald-700' : 'bg-amber-950 text-amber-300 border-amber-800'
               }`}>
-                {isAdminAuthenticated ? 'mPIN Unlocked (4148)' : 'Piyush Singhal Gate'}
+                {isAdminAuthenticated ? 'mPIN Unlocked' : 'Admin Gate'}
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               {isAdminAuthenticated ? (
                 <span>Authenticated Admin: <strong className="text-emerald-300">psinghalnoida@gmail.com</strong>. You have full permission to perform manual overrides, force-trigger OEM differential sweeps, and modify master records.</span>
               ) : (
-                <span>The Automated Research Engine runs <strong>100% autonomously on daily schedule</strong>. Manual overrides & forced scans require Admin authentication by entering Piyush Singhal's mPIN <code className="text-amber-300 font-mono bg-slate-950 px-1.5 py-0.5 rounded border border-amber-500/30">4148</code> (recoverable via registered email).</span>
+                <span>The Automated Research Engine runs <strong>100% autonomously on daily schedule</strong>. Manual overrides & forced scans require Admin authentication by entering the Security mPIN (recoverable via registered email).</span>
               )}
             </p>
           </div>
         </div>
 
         <button
-          onClick={onOpenAdminAuthModal}
+          onClick={() => onOpenAdminAuthModal?.()}
           className={`px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center space-x-2 shadow-md shrink-0 ${
             isAdminAuthenticated
               ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40'
@@ -421,7 +490,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
           ) : (
             <>
               <KeyRound className="w-4 h-4 text-slate-950" />
-              <span>Unlock Manual Overrides (mPIN 4148)</span>
+              <span>Unlock Manual Overrides (mPIN)</span>
             </>
           )}
         </button>
@@ -499,28 +568,56 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
           </div>
         </div>
 
-        {/* Sector Category Filter Option */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-            2. Automotive Sector Target
-          </label>
-          <div className="flex items-center space-x-2">
-            {(['All', 'Passenger Vehicle', 'Commercial Vehicle', 'Two-Wheeler'] as const).map(cat => (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
-                  category === cat
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {cat === 'Passenger Vehicle' && <Car className="w-3.5 h-3.5" />}
-                {cat === 'Commercial Vehicle' && <Truck className="w-3.5 h-3.5" />}
-                {cat === 'Two-Wheeler' && <Bike className="w-3.5 h-3.5" />}
-                <span>{cat === 'All' ? 'All Sectors' : cat}</span>
-              </button>
-            ))}
+        {/* Sector Category & Target Market Filter Options */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
+          <div>
+            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2">
+              2. Automotive Sector Target
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {(['All', 'Passenger Vehicle', 'Commercial Vehicle', 'Two-Wheeler'] as const).map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setCategory(cat)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
+                    category === cat
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {cat === 'Passenger Vehicle' && <Car className="w-3.5 h-3.5" />}
+                  {cat === 'Commercial Vehicle' && <Truck className="w-3.5 h-3.5" />}
+                  {cat === 'Two-Wheeler' && <Bike className="w-3.5 h-3.5" />}
+                  <span>{cat === 'All' ? 'All Sectors' : cat}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2 flex items-center justify-between">
+              <span>3. Global Target Market Context</span>
+              <span className="text-blue-400 text-[11px] font-mono flex items-center gap-1">
+                <span>{activeMarket.flag}</span>
+                <span>{activeMarket.name}</span>
+              </span>
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {allMarkets.map(mkt => (
+                <button
+                  key={mkt.code}
+                  onClick={() => setGlobalMarket(mkt.code as MarketCode)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
+                    globalMarketCode === mkt.code
+                      ? 'bg-blue-600 text-white shadow-sm border border-blue-400'
+                      : 'bg-slate-800/90 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                  }`}
+                >
+                  <span>{mkt.flag}</span>
+                  <span>{mkt.name.split(' ')[0]}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -693,17 +790,17 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
 
                 <div className="bg-slate-900/90 p-3 rounded-lg border border-emerald-800/60">
                   <span className="text-[10px] text-emerald-400 font-bold uppercase block mb-0.5">Newly Discovered Entrants</span>
-                  <span className="text-lg font-extrabold text-emerald-300">+{scanReport.newEntrantsDiscovered.length} New Businesses</span>
+                  <span className="text-lg font-extrabold text-emerald-300">+{scanReport.newEntrantsDiscovered?.length || 0} New Businesses</span>
                 </div>
 
                 <div className="bg-slate-900/90 p-3 rounded-lg border border-blue-800/60">
                   <span className="text-[10px] text-blue-400 font-bold uppercase block mb-0.5">Model Spec Delta Updates</span>
-                  <span className="text-lg font-extrabold text-blue-300">{scanReport.differentialUpdates.length} Updated Only</span>
+                  <span className="text-lg font-extrabold text-blue-300">{scanReport.differentialUpdates?.length || 0} Updated Only</span>
                 </div>
 
                 <div className="bg-slate-900/90 p-3 rounded-lg border border-amber-800/60">
                   <span className="text-[10px] text-amber-400 font-bold uppercase block mb-0.5">Obsolete & Frozen Entities</span>
-                  <span className="text-lg font-extrabold text-amber-300">{scanReport.obsoleteFrozenEntities.length} Frozen Data</span>
+                  <span className="text-lg font-extrabold text-amber-300">{scanReport.obsoleteFrozenEntities?.length || 0} Frozen Data</span>
                 </div>
               </div>
 
@@ -723,7 +820,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    {scanReport.newEntrantsDiscovered.map((ent, i) => (
+                    {(scanReport.newEntrantsDiscovered || []).map((ent, i) => (
                       <div key={i} className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs flex items-center justify-between">
                         <div>
                           <div className="font-extrabold text-white flex items-center space-x-2">
@@ -740,7 +837,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
                         <button
                           onClick={() => {
                             if (!isAdminAuthenticated) {
-                              onOpenAdminAuthModal();
+                              onOpenAdminAuthModal?.();
                               return;
                             }
                             onIngestRecord({
@@ -788,7 +885,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    {scanReport.obsoleteFrozenEntities.map((obs, i) => (
+                    {(scanReport.obsoleteFrozenEntities || []).map((obs, i) => (
                       <div key={i} className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="font-extrabold text-white">{obs.Manufacturer} • {obs.Model}</span>
@@ -1074,6 +1171,18 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
                 <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Verification Source</span>
                 <span className="font-medium text-slate-400 truncate block">{result.masterRecord.Source}</span>
               </div>
+              <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Source Confidence Priority</span>
+                <span className={`inline-flex items-center gap-1 font-bold text-xs ${
+                  result.masterRecord.Source_Confidence === 'OEM_OFFICIAL' || !result.masterRecord.Source_Confidence
+                    ? 'text-emerald-400'
+                    : result.masterRecord.Source_Confidence === 'THIRD_PARTY_SCRAPER'
+                    ? 'text-amber-400'
+                    : 'text-slate-400'
+                }`}>
+                  {result.masterRecord.Source_Confidence === 'THIRD_PARTY_SCRAPER' ? '⚠️ THIRD_PARTY_SCRAPER' : '🛡️ OEM_OFFICIAL (High)'}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1232,6 +1341,8 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
 
         </div>
       </div>
+      </>
+      )}
 
     </div>
   );

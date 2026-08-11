@@ -1,0 +1,220 @@
+// ADWITIX Vehicle Intelligence Database Schema
+// Prisma ORM Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model VehicleManufacturer {
+  manufacturer_id   String         @id
+  manufacturer_name String
+  website           String
+  country           String         @default("India")
+  category          String
+  oem_status        String         @default("Active Operational")
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
+  models            VehicleModel[]
+
+  @@map("vehicle_manufacturers")
+}
+
+model VehicleModel {
+  model_id           String              @id
+  manufacturer_id    String
+  model_name         String
+  category           String
+  body_type          String
+  launch_date        String?
+  discontinued_date  String              @default("N/A")
+  official_model_url String
+  created_at         DateTime            @default(now())
+  updated_at         DateTime            @updatedAt
+  manufacturer       VehicleManufacturer @relation(fields: [manufacturer_id], references: [manufacturer_id], onDelete: Cascade)
+  variants           VehicleVariant[]
+
+  @@map("vehicle_models")
+}
+
+model VehicleVariant {
+  variant_id           String                @id
+  model_id             String
+  variant_name         String
+  fuel_type            String
+  transmission         String
+  drive_type           String                @default("FWD")
+  seating_capacity     Int                   @default(5)
+  engine_cc            String?
+  battery_capacity_kwh String?
+  status               String                @default("Current")
+  source               String?
+  source_confidence    String                @default("OEM_OFFICIAL")
+  created_at           DateTime              @default(now())
+  updated_at           DateTime              @updatedAt
+  model                VehicleModel          @relation(fields: [model_id], references: [model_id], onDelete: Cascade)
+  canonical_identity   CanonicalVehicleIdentity?
+  assembly_links       VehicleAssemblyLink[]
+  specifications       VehicleSpecification?
+  valuation_history    ValuationHistory[]
+
+  @@map("vehicle_variants")
+}
+
+model CanonicalVehicleIdentity {
+  canonical_vehicle_id String         @id
+  canonical_name       String
+  variant_id           String         @unique
+  manufacturer_name    String
+  model_name           String
+  variant_name         String
+  fuel_type            String
+  transmission         String
+  body_type            String
+  year_range           String         @default("2020-Present")
+  segment_code         String         @default("SEG-PV-STD")
+  fingerprint_hash     String         @unique
+  status               String         @default("ACTIVE")
+  created_at           DateTime       @default(now())
+  updated_at           DateTime       @updatedAt
+  variant              VehicleVariant @relation(fields: [variant_id], references: [variant_id], onDelete: Cascade)
+
+  @@map("canonical_vehicle_identities")
+}
+
+model AssemblyMaster {
+  assembly_id     String              @id
+  assembly_code   String              @unique
+  assembly_name   String
+  category        String              // Powertrain, EV Battery, Transmission, Chassis & Body, Electrical/ECU
+  description     String?
+  criticality     String              @default("High")
+  created_at      DateTime            @default(now())
+  updated_at      DateTime            @updatedAt
+  sub_assemblies  SubAssemblyMaster[]
+
+  @@map("assembly_master")
+}
+
+model SubAssemblyMaster {
+  sub_assembly_id            String                @id
+  assembly_id                String
+  sub_assembly_code          String                @unique
+  sub_assembly_name          String
+  material_composition       String?               // Cast Iron, Aluminium Alloy, Copper, Lithium NMC
+  evidence_type              String?               // Serial Stamp, VIN Plate, QR Code, Metallurgical Tag
+  salvage_factor             Float                 @default(1.0)
+  evidence_verification_rule String?
+  created_at                 DateTime              @default(now())
+  updated_at                 DateTime              @updatedAt
+  assembly                   AssemblyMaster        @relation(fields: [assembly_id], references: [assembly_id], onDelete: Cascade)
+  variant_links              VehicleAssemblyLink[]
+
+  @@map("sub_assembly_master")
+}
+
+model VehicleAssemblyLink {
+  link_id         String            @id
+  variant_id      String
+  sub_assembly_id String
+  quantity        Int               @default(1)
+  notes           String?
+  created_at      DateTime          @default(now())
+  sub_assembly    SubAssemblyMaster @relation(fields: [sub_assembly_id], references: [sub_assembly_id], onDelete: Cascade)
+  variant         VehicleVariant    @relation(fields: [variant_id], references: [variant_id], onDelete: Cascade)
+
+  @@map("vehicle_assembly_links")
+}
+
+model VehicleSpecification {
+  spec_id                 Int            @id @default(autoincrement())
+  variant_id              String         @unique
+  power_ps                String?
+  torque_nm               String?
+  ground_clearance_mm     String?
+  payload_capacity_kg     String?
+  typical_scrap_weight_kg Int            @default(1000)
+  major_assemblies        String?
+  high_value_parts        String?
+  known_salvage_demand    String         @default("Medium")
+  created_at              DateTime       @default(now())
+  updated_at              DateTime       @updatedAt
+  variant                 VehicleVariant @relation(fields: [variant_id], references: [variant_id], onDelete: Cascade)
+
+  @@map("vehicle_specifications")
+}
+
+model CommodityRiver {
+  feed_id             String   @id
+  timestamp           DateTime @default(now())
+  category            String
+  item_name           String
+  unit                String   @default("₹/kg")
+  rate_inr            Float
+  market_source       String
+  quality_grade       String?
+  verification_status String   @default("Verified")
+  created_at          DateTime @default(now())
+
+  @@map("commodity_river")
+}
+
+model ValuationRecipe {
+  recipe_id          String   @id
+  archetype_name     String   @unique
+  steel_fraction     Float    @default(0.65)
+  aluminum_fraction  Float    @default(0.12)
+  copper_fraction    Float    @default(0.03)
+  pgm_base_value_inr Float    @default(15500.0)
+  is_active          Boolean  @default(true)
+  last_updated_by    String   @default("Super-Admin System")
+  updated_at         DateTime @updatedAt
+
+  @@map("valuation_recipes")
+}
+
+model ValuationHistory {
+  history_id                   String         @id
+  date_timestamp               DateTime       @default(now())
+  variant_id                   String
+  kerb_weight_kg               Int
+  ferrous_value_inr            Float
+  non_ferrous_value_inr        Float
+  pgm_assemblies_value_inr     Float
+  total_recovery_value_trv_inr Float
+  verification_flag            String         @default("Clean Water (100% Verified)")
+  variant                      VehicleVariant @relation(fields: [variant_id], references: [variant_id], onDelete: Cascade)
+
+  @@map("valuation_history")
+}
+
+model SystemAlert {
+  alert_id   Int      @id @default(autoincrement())
+  alert_type String
+  severity   String   @default("INFO")
+  source     String
+  message    String
+  status     String   @default("OPEN")
+  created_at DateTime @default(now())
+
+  @@map("system_alerts")
+}
+
+model DataLedger {
+  ledger_id      String   @id
+  timestamp      DateTime @default(now())
+  event_type     String   // DATA_FETCH, CREATION, UPDATE, DELETION, GEMINI_SYNC
+  source         String   @default("ADWITIX System")
+  action_title   String
+  details        String?  @db.Text
+  updates_made   String?  @db.Text
+  deletions_made String?  @db.Text
+  status         String   @default("SUCCESS")
+  duration_ms    Int?     @default(0)
+
+  @@map("data_ledger")
+}

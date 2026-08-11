@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useMarket } from '../context/MarketContext';
 import {
   Manufacturer,
   VehicleModel,
@@ -24,6 +25,8 @@ import {
   Scale,
   RotateCcw,
   Sparkles,
+  ShieldCheck,
+  AlertTriangle,
   Layers,
   Building2,
   Car,
@@ -63,6 +66,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
   initialFuelFilter,
   initialBodyFilter
 }) => {
+  const { activeMarket, isRecordInActiveMarket, isStrictMarketFilter, setIsStrictMarketFilter } = useMarket();
   const [viewMode, setViewMode] = useState<ViewMode>('flat_master');
 
   // Filter states
@@ -73,6 +77,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
   const [selectedTrans, setSelectedTrans] = useState<string>('All');
   const [selectedDrive, setSelectedDrive] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
+  const [selectedConfidence, setSelectedConfidence] = useState<string>('All');
 
   // Sorting state
   const [sortField, setSortField] = useState<string>('Manufacturer');
@@ -81,6 +86,11 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
   // Filtered Flat Records
   const filteredFlatRecords = useMemo(() => {
     return flatRecords.filter(r => {
+      // Market Context Filtering
+      if (isStrictMarketFilter && !isRecordInActiveMarket(r)) {
+        return false;
+      }
+
       // Global Search
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -93,6 +103,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
           r.Body_Type.toLowerCase().includes(q) ||
           r.Transmission.toLowerCase().includes(q) ||
           r.Drive_Type.toLowerCase().includes(q) ||
+          (r.Source_Confidence && r.Source_Confidence.toLowerCase().includes(q)) ||
           r.Source.toLowerCase().includes(q);
         if (!matchesQuery) return false;
       }
@@ -104,6 +115,11 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
       if (selectedTrans !== 'All' && r.Transmission !== selectedTrans) return false;
       if (selectedDrive !== 'All' && r.Drive_Type !== selectedDrive) return false;
       if (selectedStatus !== 'All' && r.Status !== selectedStatus) return false;
+      if (selectedConfidence !== 'All') {
+        const conf = r.Source_Confidence || 'OEM_OFFICIAL';
+        if (selectedConfidence === 'OEM_OFFICIAL' && conf !== 'OEM_OFFICIAL') return false;
+        if (selectedConfidence === 'THIRD_PARTY_SCRAPER' && conf !== 'THIRD_PARTY_SCRAPER') return false;
+      }
 
       return true;
     }).sort((a, b) => {
@@ -113,7 +129,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
       if (fieldA > fieldB) return sortDir === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [flatRecords, searchQuery, selectedCategory, selectedMfg, selectedBody, selectedFuel, selectedTrans, selectedDrive, selectedStatus, sortField, sortDir]);
+  }, [flatRecords, searchQuery, selectedCategory, selectedMfg, selectedBody, selectedFuel, selectedTrans, selectedDrive, selectedStatus, selectedConfidence, sortField, sortDir, isStrictMarketFilter, activeMarket, isRecordInActiveMarket]);
 
   const resetFilters = () => {
     setSelectedCategory('All');
@@ -123,6 +139,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
     setSelectedTrans('All');
     setSelectedDrive('All');
     setSelectedStatus('All');
+    setSelectedConfidence('All');
   };
 
   const handleSort = (field: string) => {
@@ -269,6 +286,44 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
             <span>Export Filtered CSV ({filteredFlatRecords.length})</span>
           </button>
         )}
+      </div>
+
+      {/* Global Market Context Banner */}
+      <div className="bg-slate-900 border border-blue-500/30 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+        <div className="flex items-center gap-3">
+          <div className="text-2xl bg-slate-800 p-2 rounded-xl border border-slate-700/80">
+            {activeMarket.flag}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-xs text-white uppercase tracking-wider">
+                {activeMarket.name} Data Query Context
+              </span>
+              <span className="bg-blue-950 text-blue-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-blue-800/80">
+                {activeMarket.code}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Regulatory Standards: <span className="text-slate-300 font-medium">{activeMarket.homologationStandard}</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+          <span className="text-xs text-slate-400 font-mono">
+            Records: <strong className="text-blue-400">{filteredFlatRecords.length}</strong> / {flatRecords.length}
+          </span>
+          <button
+            onClick={() => setIsStrictMarketFilter(!isStrictMarketFilter)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition border flex items-center gap-1.5 ${
+              isStrictMarketFilter
+                ? 'bg-blue-600 text-white border-blue-400 shadow-md'
+                : 'bg-slate-800 text-slate-300 hover:text-white border-slate-700'
+            }`}
+          >
+            <span>{isStrictMarketFilter ? 'Strict Market Filter: ON' : 'Market Highlight: ON'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Controls Bar (Visible on Flat & Variant Views) */}
@@ -434,6 +489,20 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
                 <option value="Verification Pending">Verification Pending</option>
               </select>
             </div>
+
+            {/* Source Confidence Filter */}
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Source Confidence</label>
+              <select
+                value={selectedConfidence}
+                onChange={(e) => setSelectedConfidence(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              >
+                <option value="All">All Sources</option>
+                <option value="OEM_OFFICIAL">🛡️ OEM Official Traceable</option>
+                <option value="THIRD_PARTY_SCRAPER">⚠️ Third-Party Scraper</option>
+              </select>
+            </div>
           </div>
         </div>
       )}
@@ -472,6 +541,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
                   <th className="py-3 px-3">Drive</th>
                   <th className="py-3 px-3 text-center">Seats</th>
                   <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Confidence</th>
                   <th className="py-3 px-4">Official Source</th>
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
@@ -479,7 +549,7 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
               <tbody className="divide-y divide-slate-800/60 text-slate-200">
                 {filteredFlatRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={14} className="py-12 text-center text-slate-400">
+                    <td colSpan={15} className="py-12 text-center text-slate-400">
                       No matching vehicle records found. Try adjusting your search query or filters.
                     </td>
                   </tr>
@@ -542,6 +612,30 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
                               <AlertCircle className="w-3.5 h-3.5" /> Pending
                             </span>
                           )}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                              rec.Source_Confidence === 'OEM_OFFICIAL' || !rec.Source_Confidence
+                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                                : rec.Source_Confidence === 'THIRD_PARTY_SCRAPER'
+                                ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                                : 'bg-slate-800 text-slate-400 border border-slate-700'
+                            }`}
+                            title={rec.Source_Confidence === 'THIRD_PARTY_SCRAPER' ? 'Third-Party Web Scraper Data' : 'Verified 100% Official OEM Traceability'}
+                          >
+                            {rec.Source_Confidence === 'THIRD_PARTY_SCRAPER' ? (
+                              <>
+                                <AlertTriangle className="w-3 h-3 text-amber-400" />
+                                <span>Scraper</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                                <span>OEM Official</span>
+                              </>
+                            )}
+                          </span>
                         </td>
                         <td className="py-3 px-4 max-w-xs truncate text-slate-400">
                           <a

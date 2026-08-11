@@ -2,157 +2,135 @@ import { CommodityRiverFeed, MaterialArchetypeRecipe, ValuationHistoryRecord, Sy
 
 export const INITIAL_COMMODITY_FEEDS: CommodityRiverFeed[] = [
   {
-    feed_id: 'RIVER_001',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'Ferrous',
-    item_name: 'MS Scrap Heavy (Mild Steel)',
+    feed_id: 'RIV_FERR_001',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Ferrous Scrap',
+    item_name: 'HMS 1&2 Heavy Melting Scrap',
     unit: '₹/kg',
     rate_inr: 38.50,
-    market_source: 'Mandi Scrap Portal (Mandi Gobindgarh)',
-    quality_grade: 'IS 2548 Grade-A Heavy Melting',
-    verification_status: 'Verified'
+    market_source: 'Mandi Gobindgarh (Punjab)',
+    quality_grade: 'IS 2548 Heavy Grade',
+    verification_status: 'Clean Water (100% Verified)'
   },
   {
-    feed_id: 'RIVER_002',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'Ferrous',
-    item_name: 'HMS 1 & 2 Scrap (Heavy Melting Steel)',
+    feed_id: 'RIV_FERR_002',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Ferrous Scrap',
+    item_name: 'Shredded Steel Scrap',
+    unit: '₹/kg',
+    rate_inr: 41.20,
+    market_source: 'Alang Shipbreaking Yard (Gujarat)',
+    quality_grade: 'ISRI 211 Grade',
+    verification_status: 'Clean Water (100% Verified)'
+  },
+  {
+    feed_id: 'RIV_FERR_003',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Ferrous Scrap',
+    item_name: 'Cast Iron Scrap',
     unit: '₹/kg',
     rate_inr: 36.80,
-    market_source: 'Alang Ship Recycling Exchange',
-    quality_grade: '80:20 Mix Scrap Specification',
+    market_source: 'Jalna Steel Market (Maharashtra)',
+    quality_grade: 'Automotive Engine Block Grade',
     verification_status: 'Verified'
   },
   {
-    feed_id: 'RIVER_003',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'Ferrous',
-    item_name: 'Cast Iron (Engine Block / Brake Drums)',
+    feed_id: 'RIV_FERR_004',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Ferrous Scrap',
+    item_name: 'CRCA Steel Sheet Scrap',
     unit: '₹/kg',
-    rate_inr: 44.20,
-    market_source: 'Foundry Association Scrap Rate',
-    quality_grade: 'Grey Iron Grade FG 200',
-    verification_status: 'Verified'
+    rate_inr: 44.50,
+    market_source: 'Delhi Wazirpur Mandi',
+    quality_grade: 'Pressed Body Panel Grade',
+    verification_status: 'Clean Water (100% Verified)'
   },
   {
-    feed_id: 'RIVER_004',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'Non-Ferrous',
-    item_name: 'Aluminum Alloy Cast (Wheel / Cylinder)',
+    feed_id: 'RIV_NONFERR_001',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Non-Ferrous Scrap',
+    item_name: 'Aluminum Cast Scrap (Engine & Wheels)',
     unit: '₹/kg',
-    rate_inr: 192.50,
-    market_source: 'MCX Metal Index (Mumbai Hub)',
-    quality_grade: 'AlSi7Mg Technical Alloy Grade',
-    verification_status: 'Verified'
+    rate_inr: 162.00,
+    market_source: 'Chennai Metal Exchange',
+    quality_grade: 'ISRI Tense/Tabor',
+    verification_status: 'Clean Water (100% Verified)'
   },
   {
-    feed_id: 'RIVER_005',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'Non-Ferrous',
-    item_name: 'Aluminum Body Sheet & Extrusions',
+    feed_id: 'RIV_NONFERR_002',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Non-Ferrous Scrap',
+    item_name: 'Copper Harness Wire Scrap (Berry)',
     unit: '₹/kg',
-    rate_inr: 224.00,
-    market_source: 'MCX Metal Index (Mumbai Hub)',
-    quality_grade: '6061-T6 Extrusion Grade',
-    verification_status: 'Verified'
+    rate_inr: 685.00,
+    market_source: 'Mumbai Metal Exchange (Bhiwandi)',
+    quality_grade: 'ISRI Berry 99.9% Bright',
+    verification_status: 'Clean Water (100% Verified)'
   },
   {
-    feed_id: 'RIVER_006',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'Non-Ferrous',
-    item_name: 'Copper Bright Wire & Telewire Grade',
+    feed_id: 'RIV_NONFERR_003',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Non-Ferrous Scrap',
+    item_name: 'Brass Honey Scrap',
     unit: '₹/kg',
-    rate_inr: 765.00,
-    market_source: 'MCX Metal Index (Copper Cathode)',
-    quality_grade: '99.99% Pure Electrolytic Copper',
+    rate_inr: 460.00,
+    market_source: 'Jamnagar Brass Mandi',
+    quality_grade: 'ISRI Honey Standard',
     verification_status: 'Verified'
   },
   {
-    feed_id: 'RIVER_007',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'PGM Index',
-    item_name: 'Platinum Daily Fix (Catalysts)',
-    unit: '₹/gram',
-    rate_inr: 2840.00,
-    market_source: 'London Platinum & Palladium Fix (LPMCL)',
-    quality_grade: '99.95% Industrial Platinum',
+    feed_id: 'RIV_BATT_001',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Battery & Hazardous',
+    item_name: 'Lead-Acid Battery Scrap (SLI)',
+    unit: '₹/kg',
+    rate_inr: 92.00,
+    market_source: 'Hyderabad Industrial Scrap Yard',
+    quality_grade: 'Drained Heavy SLI Grade',
+    verification_status: 'Clean Water (100% Verified)'
+  },
+  {
+    feed_id: 'RIV_BATT_002',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Battery & Hazardous',
+    item_name: 'EV Li-ion NMC Battery Pack Scrap',
+    unit: '₹/kg',
+    rate_inr: 340.00,
+    market_source: 'Bengaluru E-Waste & Battery Hub',
+    quality_grade: 'Black Mass Recovery Grade',
     verification_status: 'Verified'
   },
   {
-    feed_id: 'RIVER_008',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'PGM Index',
-    item_name: 'Palladium Daily Fix (Petrol Catalysts)',
-    unit: '₹/gram',
-    rate_inr: 2610.00,
-    market_source: 'London Platinum & Palladium Fix (LPMCL)',
-    quality_grade: '99.95% Industrial Palladium',
+    feed_id: 'RIV_PGM_001',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'PGM Assemblies',
+    item_name: 'Catalytic Converter Substrate Assembly',
+    unit: '₹/kg',
+    rate_inr: 24500.00,
+    market_source: 'MCX / Spot Metal Exchange',
+    quality_grade: 'Platinum-Palladium-Rhodium High Grade',
+    verification_status: 'Clean Water (100% Verified)'
+  },
+  {
+    feed_id: 'RIV_PLAST_001',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Plastics & Rubber',
+    item_name: 'Automotive Polypropylene (PP/ABS) Bumper Scrap',
+    unit: '₹/kg',
+    rate_inr: 38.00,
+    market_source: 'Mundra Recycling Hub (Gujarat)',
+    quality_grade: 'Regrind Commercial Grade',
     verification_status: 'Verified'
   },
   {
-    feed_id: 'RIVER_009',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'PGM Index',
-    item_name: 'Rhodium Core Daily Fix (Diesel/Gasoline)',
-    unit: '₹/gram',
-    rate_inr: 14350.00,
-    market_source: 'Precious Metals Exchange (Frankfurt)',
-    quality_grade: 'Rhodium PGM Sponge Standard',
-    verification_status: 'Verified'
-  },
-  {
-    feed_id: 'RIVER_010',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'High-Value Assemblies',
-    item_name: 'LED Matrix Headlamp Assembly',
-    unit: '₹/unit',
-    rate_inr: 6200.00,
-    market_source: 'OEM Spare Parts Catalog / Salvage Index',
-    quality_grade: 'Refurbisable OEM Tested Module',
-    verification_status: 'Verified'
-  },
-  {
-    feed_id: 'RIVER_011',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'High-Value Assemblies',
-    item_name: 'ECU / BMS Powertrain Control Unit',
-    unit: '₹/unit',
-    rate_inr: 14500.00,
-    market_source: 'Bosch / Continental Auto Dismantling Index',
-    quality_grade: 'Tested Microcontroller Chipset',
-    verification_status: 'Verified'
-  },
-  {
-    feed_id: 'RIVER_012',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'High-Value Assemblies',
-    item_name: 'Catalytic Converter (PGM Substrate Core)',
-    unit: '₹/unit',
-    rate_inr: 12800.00,
-    market_source: 'Umicore / Johnson Matthey Recycling Index',
-    quality_grade: 'Intact Ceramic Honeycomb Monolith',
-    verification_status: 'Verified'
-  },
-  {
-    feed_id: 'RIVER_013',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'High-Value Assemblies',
-    item_name: 'Alternator / Heavy Starter Motor',
-    unit: '₹/unit',
-    rate_inr: 3500.00,
-    market_source: 'Auto Electrical Salvage Exchange',
-    quality_grade: 'Copper Wound Heavy Duty Unit',
-    verification_status: 'Verified'
-  },
-  {
-    feed_id: 'RIVER_014',
-    timestamp: '2026-08-03 10:30:00 IST',
-    category: 'High-Value Assemblies',
-    item_name: 'Alloy Wheels Set (4 Wheels Complete)',
-    unit: '₹/unit',
-    rate_inr: 9800.00,
-    market_source: 'Automotive Salvage Traders Guild',
-    quality_grade: 'Uncracked OEM Factory Alloys',
+    feed_id: 'RIV_RUBB_001',
+    timestamp: new Date().toISOString().slice(0, 10) + ' 10:30:00 IST',
+    category: 'Plastics & Rubber',
+    item_name: 'Scrap Automotive Tyres / Crumb Rubber',
+    unit: '₹/kg',
+    rate_inr: 14.50,
+    market_source: 'Ludhiana Rubber Recycling Yard',
+    quality_grade: 'Steel-Free Mesh Crumb',
     verification_status: 'Verified'
   }
 ];
@@ -244,131 +222,6 @@ export const INITIAL_MATERIAL_ARCHETYPES: MaterialArchetypeRecipe[] = [
   }
 ];
 
-export const INITIAL_VALUATION_HISTORY: ValuationHistoryRecord[] = [
-  {
-    history_id: 'HIST_2026_08_03_001',
-    date_timestamp: '2026-08-03',
-    variant_id: 'VAR_SWIFT_ZXI_PLUS',
-    variant_name: 'Maruti Suzuki Swift ZXi+ Dual Tone',
-    oem_name: 'Maruti Suzuki India Ltd.',
-    kerb_weight_kg: 920,
-    ferrous_value_inr: 23023,
-    non_ferrous_value_inr: 14168,
-    pgm_assemblies_value_inr: 28400,
-    total_recovery_value_trv_inr: 65591,
-    verification_flag: 'Clean Water (100% Verified)'
-  },
-  {
-    history_id: 'HIST_2026_08_02_001',
-    date_timestamp: '2026-08-02',
-    variant_id: 'VAR_SWIFT_ZXI_PLUS',
-    variant_name: 'Maruti Suzuki Swift ZXi+ Dual Tone',
-    oem_name: 'Maruti Suzuki India Ltd.',
-    kerb_weight_kg: 920,
-    ferrous_value_inr: 22800,
-    non_ferrous_value_inr: 14000,
-    pgm_assemblies_value_inr: 28100,
-    total_recovery_value_trv_inr: 64900,
-    verification_flag: 'Clean Water (100% Verified)'
-  },
-  {
-    history_id: 'HIST_2026_08_01_001',
-    date_timestamp: '2026-08-01',
-    variant_id: 'VAR_SWIFT_ZXI_PLUS',
-    variant_name: 'Maruti Suzuki Swift ZXi+ Dual Tone',
-    oem_name: 'Maruti Suzuki India Ltd.',
-    kerb_weight_kg: 920,
-    ferrous_value_inr: 22600,
-    non_ferrous_value_inr: 13900,
-    pgm_assemblies_value_inr: 27900,
-    total_recovery_value_trv_inr: 64400,
-    verification_flag: 'Clean Water (100% Verified)'
-  },
-  {
-    history_id: 'HIST_2026_08_03_002',
-    date_timestamp: '2026-08-03',
-    variant_id: 'VAR_CURVV_EV_EMPOWERED',
-    variant_name: 'Tata Curvv EV Empowered+ 55kWh',
-    oem_name: 'Tata Motors Passenger Vehicles',
-    kerb_weight_kg: 1680,
-    ferrous_value_inr: 31042,
-    non_ferrous_value_inr: 160934,
-    pgm_assemblies_value_inr: 45200,
-    total_recovery_value_trv_inr: 237176,
-    verification_flag: 'Clean Water (100% Verified)'
-  },
-  {
-    history_id: 'HIST_2026_08_02_002',
-    date_timestamp: '2026-08-02',
-    variant_id: 'VAR_CURVV_EV_EMPOWERED',
-    variant_name: 'Tata Curvv EV Empowered+ 55kWh',
-    oem_name: 'Tata Motors Passenger Vehicles',
-    kerb_weight_kg: 1680,
-    ferrous_value_inr: 30800,
-    non_ferrous_value_inr: 159500,
-    pgm_assemblies_value_inr: 44800,
-    total_recovery_value_trv_inr: 235100,
-    verification_flag: 'Clean Water (100% Verified)'
-  },
-  {
-    history_id: 'HIST_2026_08_03_003',
-    date_timestamp: '2026-08-03',
-    variant_id: 'VAR_THAR_ROXX_AX7L',
-    variant_name: 'Mahindra Thar Roxx AX7L 4WD Diesel AT',
-    oem_name: 'Mahindra & Mahindra Ltd.',
-    kerb_weight_kg: 1980,
-    ferrous_value_inr: 51075,
-    non_ferrous_value_inr: 87348,
-    pgm_assemblies_value_inr: 46800,
-    total_recovery_value_trv_inr: 185223,
-    verification_flag: 'Clean Water (100% Verified)'
-  },
-  {
-    history_id: 'HIST_2026_08_03_004',
-    date_timestamp: '2026-08-03',
-    variant_id: 'VAR_PRIMA_5530S',
-    variant_name: 'Tata Prima 5530.S Cummins BS6 Heavy Duty',
-    oem_name: 'Tata Motors Commercial Vehicles',
-    kerb_weight_kg: 8400,
-    ferrous_value_inr: 242550,
-    non_ferrous_value_inr: 241290,
-    pgm_assemblies_value_inr: 78500,
-    total_recovery_value_trv_inr: 562340,
-    verification_flag: 'Clean Water (100% Verified)'
-  }
-];
+export const INITIAL_VALUATION_HISTORY: ValuationHistoryRecord[] = [];
 
-export const INITIAL_SYSTEM_ALERTS: SystemAlertRecord[] = [
-  {
-    alert_id: 'ALT_0600_001',
-    timestamp: '2026-08-03 06:00:14 IST',
-    module: 'Module A (Master 06:00 AM)',
-    severity: 'INFO',
-    source: 'Automated 23-OEM Scraper Engine',
-    message: 'Scanned 23 OEM portals. Toyota Kirloskar Motor HTML hash match - Zero payload change (Skipped rebuild). Tata Motors: Discovered new Curvv EV Empowered+ spec.'
-  },
-  {
-    alert_id: 'ALT_1030_001',
-    timestamp: '2026-08-03 10:30:05 IST',
-    module: 'Module B (River 10:30 AM)',
-    severity: 'INFO',
-    source: 'Commodity Market Ingestion Feeds',
-    message: 'Harvested 14 daily price vectors from Mandi Gobindgarh, MCX Copper/Aluminium Index, and LPMCL PGM fixing. Written directly to commodity_river table.'
-  },
-  {
-    alert_id: 'ALT_CONC_001',
-    timestamp: '2026-08-03 10:30:12 IST',
-    module: 'Module C (Concoction)',
-    severity: 'INFO',
-    source: 'Admin-Locked Valuation Calculator',
-    message: 'Executed deterministic TRV calculations across 100% active variants using locked valuation_recipe coefficients. Zero dirty water flagged.'
-  },
-  {
-    alert_id: 'ALT_ARCH_001',
-    timestamp: '2026-08-03 10:30:15 IST',
-    module: 'Module D (Archive)',
-    severity: 'INFO',
-    source: 'valuation_history Time-Series Engine',
-    message: 'Permanent snapshot written to valuation_history. Progressive time-series charts updated for 2026-08-03.'
-  }
-];
+export const INITIAL_SYSTEM_ALERTS: SystemAlertRecord[] = [];

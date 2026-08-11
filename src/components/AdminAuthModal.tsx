@@ -34,14 +34,14 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
 
     const success = onAuthenticate(mpinInput);
     if (success) {
-      setSuccessMsg('mPIN Authenticated! Welcome Super Admin Piyush Singhal.');
+      setSuccessMsg('mPIN Authenticated! Welcome Super Admin.');
       setMpinInput('');
       setTimeout(() => {
         onClose();
         setSuccessMsg(null);
       }, 1200);
     } else {
-      setErrorMsg('Invalid mPIN entered. Please enter 4148 or click "Recover mPIN".');
+      setErrorMsg('Invalid mPIN entered. Please try again or click "Recover mPIN".');
     }
   };
 
@@ -140,7 +140,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
                 <div>
                   <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5 flex items-center justify-between">
                     <span>Enter 4-Digit Security mPIN</span>
-                    <span className="text-slate-500 font-normal text-[11px]">Default mPIN: 4148</span>
+                    <span className="text-slate-500 font-normal text-[11px]">Security mPIN Required</span>
                   </label>
                   <div className="relative">
                     <KeyRound className="w-5 h-5 absolute left-3 top-3 text-slate-500" />
@@ -149,7 +149,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
                       maxLength={4}
                       value={mpinInput}
                       onChange={(e) => setMpinInput(e.target.value)}
-                      placeholder="Enter 4-digit mPIN (4148)"
+                      placeholder="Enter 4-digit mPIN"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       autoFocus
                     />
@@ -229,8 +229,8 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
                       Security verification code dispatched to <strong className="text-white">psinghalnoida@gmail.com</strong>.
                     </p>
                     <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 flex items-center justify-between text-xs mt-2">
-                      <span className="text-slate-400">Recovered mPIN Key:</span>
-                      <span className="font-mono font-extrabold text-amber-300 text-base">4148</span>
+                      <span className="text-slate-400">Status:</span>
+                      <span className="font-mono font-extrabold text-emerald-400 text-xs">mPIN Sent to Email</span>
                     </div>
                   </div>
                 )}

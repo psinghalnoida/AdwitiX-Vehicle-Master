@@ -36,6 +36,15 @@ export const DetailModal: React.FC<DetailModalProps> = ({
             <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               Verified Status: <span className="text-emerald-400 font-semibold">{record.Status}</span> ({record.Source})
+              <span className={`ml-2 px-2 py-0.5 rounded text-[10px] font-bold ${
+                record.Source_Confidence === 'OEM_OFFICIAL' || !record.Source_Confidence
+                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                  : record.Source_Confidence === 'THIRD_PARTY_SCRAPER'
+                  ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+              }`}>
+                {record.Source_Confidence === 'THIRD_PARTY_SCRAPER' ? '⚠️ THIRD_PARTY_SCRAPER' : '🛡️ OEM_OFFICIAL'}
+              </span>
             </p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white p-1">
