@@ -52,6 +52,8 @@ router.post('/carwale/ingest', ingestCarWaleVariant);
 // Dynamic OEM / model discovery aliases used by PublicValuationQuery
 router.post('/oem/auto-discover', autoDiscoverOem);
 router.post('/model/auto-discover-variants', autoDiscoverModelVariants);
+router.post('/discovery/oem', autoDiscoverOem);
+router.post('/discovery/variants', autoDiscoverModelVariants);
 
 // India full catalog sync + daily scan aliases under /api/v1
 router.post('/scheduler/daily-scan', runDailyScan);
