@@ -29,6 +29,7 @@ import {
   KeyRound
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { fetchApi, getApiSetupHelp, getApiTargetLabel } from '../lib/api';
 
 interface ResearchEngineProps {
   onIngestRecord: (record: FlatVehicleRecord) => void;
@@ -207,12 +208,16 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
     }
     setIsDailyScanning(true);
     try {
-      const res = await fetch('/api/scheduler/daily-scan', {
+      const res = await fetchApi('/api/scheduler/daily-scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scheduledTime: dailyRunTime })
       });
       const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data?.error || `Daily scan request failed (${res.status} ${res.statusText}). ${getApiSetupHelp()}`);
+        return;
+      }
       if (data.success && data.report) {
         setScanReport(prev => ({
           scheduledTime: data.report.scheduledTime || prev?.scheduledTime || '06:00 AM IST',
@@ -229,6 +234,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
       }
     } catch (e) {
       console.error('Daily scan error:', e);
+      setErrorMsg(`Daily scan could not reach the backend. API target: ${getApiTargetLabel()}. ${getApiSetupHelp()}`);
     } finally {
       setIsDailyScanning(false);
     }
@@ -306,7 +312,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
     }, 600);
 
     try {
-      const response = await fetch('/api/research', {
+      const response = await fetchApi('/api/research', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -320,7 +326,9 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
       const resData = await response.json();
       clearInterval(stepInterval);
 
-      if (resData.success && resData.data) {
+      if (!response.ok) {
+        setErrorMsg(resData?.error || `Research API request failed (${response.status} ${response.statusText}). ${getApiSetupHelp()}`);
+      } else if (resData.success && resData.data) {
         setResult(resData.data);
         setDataSource(resData.source === 'gemini_api' ? 'Gemini 3.6 Flash (Live Server API)' : 'ADWITIX Synthesizer Engine');
       } else {
@@ -328,7 +336,7 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
       }
     } catch (err: any) {
       clearInterval(stepInterval);
-      setErrorMsg('Network error connecting to research server API.');
+      setErrorMsg(`Network error connecting to research server API. API target: ${getApiTargetLabel()}. ${getApiSetupHelp()}`);
     } finally {
       setIsResearching(false);
     }
@@ -401,6 +409,12 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
             </div>
           </div>
         </div>
+      </div>
+      <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3 text-xs text-slate-300 flex items-start gap-2">
+        <AlertCircle className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
+        <span>
+          Research API target: <code className="text-blue-300 font-mono">{getApiTargetLabel()}</code>. If this demo is hosted separately from the Express backend, set <code>VITE_API_BASE_URL</code> in the frontend deployment so research and daily scan requests do not fall back to broken same-origin routes.
+        </span>
       </div>
 
       {/* Engine Navigation Sub-tabs */}
