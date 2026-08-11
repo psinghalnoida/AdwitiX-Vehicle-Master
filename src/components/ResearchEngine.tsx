@@ -213,7 +213,9 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scheduledTime: dailyRunTime })
       });
-      const data = await res.json();
+      const data = res.headers.get('content-type')?.includes('application/json')
+        ? await res.json()
+        : null;
       if (!res.ok) {
         setErrorMsg(data?.error || `Daily scan request failed (${res.status} ${res.statusText}). ${getApiSetupHelp()}`);
         return;
@@ -323,7 +325,9 @@ export const ResearchEngine: React.FC<ResearchEngineProps> = ({
         })
       });
 
-      const resData = await response.json();
+      const resData = response.headers.get('content-type')?.includes('application/json')
+        ? await response.json()
+        : null;
       clearInterval(stepInterval);
 
       if (!response.ok) {

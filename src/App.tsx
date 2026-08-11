@@ -58,7 +58,7 @@ export default function App() {
   const [customFlatRecords, setCustomFlatRecords] = useState<FlatVehicleRecord[]>([]);
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
   const [isFetchingData, setIsFetchingData] = useState<boolean>(false);
-  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(new Date());
+  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(null);
   const [backendNotice, setBackendNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('public_query');
@@ -284,7 +284,7 @@ export default function App() {
                   <p className="text-xs text-amber-100/90">
                     {backendNotice}
                   </p>
-                  {lastFetchTime && isLiveConnected && (
+                  {lastFetchTime && (
                     <p className="text-[11px] text-amber-200/80">
                       Last successful refresh: {lastFetchTime.toLocaleString('en-IN')}
                     </p>
