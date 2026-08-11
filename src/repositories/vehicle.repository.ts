@@ -31,8 +31,7 @@ export class VehicleRepository {
       if (
         mfgCount >= INITIAL_MANUFACTURERS.length &&
         modelCount >= INITIAL_MODELS.length &&
-        variantCount >= INITIAL_VARIANTS.length &&
-        INITIAL_MANUFACTURERS.length > 0
+        variantCount >= INITIAL_VARIANTS.length
       ) {
         return;
       }
@@ -74,9 +73,7 @@ export class VehicleRepository {
       for (const v of INITIAL_VARIANTS) {
         await prisma.vehicleVariant.upsert({
           where: { variant_id: v.Variant_ID },
-          update: {
-            source_confidence: v.Source_Confidence || 'OEM_OFFICIAL',
-          },
+          update: {},
           create: {
             variant_id: v.Variant_ID,
             model_id: v.Model_ID,
@@ -88,8 +85,8 @@ export class VehicleRepository {
             engine_cc: v.Engine || null,
             battery_capacity_kwh: v.Battery || null,
             status: v.Status || 'Current',
-            source: v.Source || null,
-            source_confidence: v.Source_Confidence || 'OEM_OFFICIAL',
+            source: v.Source || 'seed',
+            source_confidence: 'SEED_DEMO_DATA',
           },
         });
       }

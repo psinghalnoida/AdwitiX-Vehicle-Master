@@ -24,7 +24,7 @@ export interface CarWaleScrapedModel {
   rating?: string;
   variants: CarWaleVariant[];
   scraped_at: string;
-  source_confidence: 'CARWALE_DIRECT' | 'CARWALE_AI_SEARCH_EXTRACTED';
+  source_confidence: 'CARWALE_DIRECT' | 'CARWALE_AI_SEARCH_EXTRACTED' | 'FALLBACK_DATA';
 }
 
 export class CarWaleScraperService {
@@ -52,6 +52,8 @@ export class CarWaleScraperService {
     total_models: number;
     models: CarWaleScrapedModel[];
     notice?: string;
+    is_fallback?: boolean;
+    data_source?: string;
   }> {
     const queryOrUrl = targetUrlOrQuery?.trim() || 'https://www.carwale.com/new-cars/';
     console.log(`[CarWale Scraper] Initiating scrape for target: "${queryOrUrl}"`);
@@ -214,17 +216,29 @@ Extract detailed model information including:
               : 'Direct CarWale CloudFront bot protection bypassed via Gemini 3.6 Flash Web Ingestion Engine.',
           };
         }
-      } catch (geminiErr) {
-        console.error('[CarWale Scraper] Gemini extraction error:', geminiErr);
+      } catch (geminiErr: any) {
+        const errMsg = geminiErr?.message || String(geminiErr);
+        if (errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED') || errMsg.includes('quota')) {
+          console.warn('⚠️ [CarWale Scraper] Gemini API quota limit reached (429). Utilizing curated CarWale fallback dataset.');
+        } else {
+          console.warn('⚠️ [CarWale Scraper] Gemini extraction warning:', errMsg);
+        }
       }
     }
 
-    // Fallback static mock curated CarWale data if API key not available or fails
+    // Fallback static curated CarWale data if API key not available or fails
+    const fallbackModelsWithSource = FALLBACK_CARWALE_MODELS.map(m => ({
+      ...m,
+      source_confidence: 'FALLBACK_DATA' as const,
+    }));
+
     return {
       source_url: 'https://www.carwale.com/new-cars/',
-      total_models: FALLBACK_CARWALE_MODELS.length,
-      models: FALLBACK_CARWALE_MODELS,
-      notice: 'Extracted from CarWale New Cars database snapshot.',
+      total_models: fallbackModelsWithSource.length,
+      models: fallbackModelsWithSource,
+      is_fallback: true,
+      data_source: 'fallback',
+      notice: '⚠️ Warning: Live CarWale scraping/extraction encountered an issue. Displaying offline snapshot dataset.',
     };
   }
 

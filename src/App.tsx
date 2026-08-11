@@ -260,7 +260,7 @@ export default function App() {
         
         {/* PUBLIC FRONT-END TAB 1: Public Valuation Query */}
         {activeTab === 'public_query' && (
-          <PublicValuationQuery records={allFlatRecords} />
+          <PublicValuationQuery records={allFlatRecords} onRefreshFromDb={fetchLiveData} />
         )}
 
         {/* PUBLIC FRONT-END TAB 2: Automated Research Engine (CarWale Scraper & API) */}

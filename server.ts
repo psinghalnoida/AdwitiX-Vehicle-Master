@@ -93,7 +93,15 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ADWITIX Server running on http://0.0.0.0:${PORT}`);
+    const dbHost = process.env.DATABASE_URL ? (process.env.DATABASE_URL.split('@')[1] || 'Connected').split('/')[0] : 'Not Set';
+    const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+
+    console.log('----------------------------------------------------');
+    console.log(`🚀 ADWITIX Automotive Intelligence Server running on http://0.0.0.0:${PORT}`);
+    console.log(`🗄️ Database URL Host: ${dbHost}`);
+    console.log(`🤖 GEMINI_API_KEY: ${hasGemini ? '✅ Present & Active' : '⚠️ Missing (Will use fallback synthesizer)'}`);
+    console.log('🔄 24-Hour Ingestion Cycle: Active (Syncs Gemini + CarWale -> MySQL DB)');
+    console.log('----------------------------------------------------');
   });
 }
 

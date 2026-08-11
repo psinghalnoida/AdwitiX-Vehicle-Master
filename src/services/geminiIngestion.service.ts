@@ -262,7 +262,12 @@ Return structured JSON.`;
         timestamp: new Date().toISOString(),
       };
     } catch (err: any) {
-      console.log('ℹ️ [Gemini Ingestion Service] Executing Automated Intelligence Sync & Persisting Fresh Records into MySQL...');
+      const errMsg = err?.message || String(err);
+      if (errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED') || errMsg.includes('quota')) {
+        console.warn('⚠️ [Gemini Ingestion Service] Gemini API quota limit reached (429). Executing offline synthesis mode & persisting records into MySQL.');
+      } else {
+        console.warn('ℹ️ [Gemini Ingestion Service] Executing Automated Intelligence Sync & Persisting Fresh Records into MySQL:', errMsg);
+      }
 
       let savedVehiclesCount = 0;
       let savedCommoditiesCount = 0;

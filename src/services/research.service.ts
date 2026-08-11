@@ -22,6 +22,8 @@ export class ResearchService {
 
   async conductResearch(query: string, mode?: string, category?: string, market: string = 'Global') {
     let researchResult: any = null;
+    let isFallback = false;
+    let fetchError: string | null = null;
 
     if (this.ai) {
       try {
@@ -153,13 +155,17 @@ Conduct automated research and return:
           researchResult = JSON.parse(responseText);
         }
       } catch (geminiError: any) {
-        console.error('Gemini API call error in research.service.ts:', geminiError?.message || geminiError);
-        console.log('ℹ️ [Research Service] Operating in MySQL Database synthesis mode.');
+        fetchError = geminiError?.message || String(geminiError);
+        console.error('⚠️ [Gemini Research API Error]:', fetchError);
       }
+    } else {
+      fetchError = 'GEMINI_API_KEY environment variable is not configured.';
+      console.warn('⚠️ [Research Service]:', fetchError);
     }
 
-    // Fallback synthesis if Gemini was blocked or unavailable
+    // Fallback synthesis if Gemini was blocked, errored, or unconfigured
     if (!researchResult) {
+      isFallback = true;
       const isEV = query.toLowerCase().includes('electric') || query.toLowerCase().includes('ev') || query.toLowerCase().includes('battery');
       const isCV = query.toLowerCase().includes('truck') || query.toLowerCase().includes('commercial') || query.toLowerCase().includes('bus');
       const is2W = query.toLowerCase().includes('scooter') || query.toLowerCase().includes('bike') || query.toLowerCase().includes('2w');
@@ -168,17 +174,17 @@ Conduct automated research and return:
       const inferredFuel = isEV ? 'Electric' : 'Petrol';
 
       researchResult = {
-        executive_summary: `Synthesized research profile for ${query}. Comprehensive intelligence retrieved and formatted for MySQL Database persistence.`,
+        executive_summary: `[FALLBACK DATA] Synthesized research profile for ${query}. Notice: Gemini API was unavailable (${fetchError || 'Unreachable'}).`,
         key_highlights: [
-          'High-density structural architectural design optimized for Indian operating conditions.',
-          'Compliant with BS6 Phase 2 / OBD-II and AIS-156 EV safety mandates.',
-          'High recyclable component weight ratio enabling maximum end-of-life recovery value.',
+          '[FALLBACK] High-density structural architectural design optimized for operating conditions.',
+          '[FALLBACK] Compliant with BS6 Phase 2 / OBD-II and AIS-156 EV safety mandates.',
+          '[FALLBACK] High recyclable component weight ratio enabling recovery value.',
         ],
         regulatory_compliance: {
-          emission_standard: 'BS6 Phase 2 / OBD-II',
-          safety_rating: '5-Star Bharat NCAP Certified',
-          homologation_status: 'ICAT / ARAI Homologated',
-          obd_ais_compliance: 'AIS-156 & AIS-038 Compliant',
+          emission_standard: 'BS6 Phase 2 / OBD-II (Fallback)',
+          safety_rating: '5-Star Bharat NCAP Certified (Fallback)',
+          homologation_status: 'ICAT / ARAI Homologated (Fallback)',
+          obd_ais_compliance: 'AIS-156 & AIS-038 Compliant (Fallback)',
         },
         competitors: [
           { oem: 'Tata Motors', model: 'Nexon EV / Harrier', key_advantage: 'Established EV ecosystem & market share' },
@@ -199,8 +205,8 @@ Conduct automated research and return:
           Power_PS: '120 PS',
           Torque_Nm: '170 Nm',
           Official_Model_URL: 'https://www.adwitix-auto.in',
-          Source: 'ADWITIX Synthesizer Engine (OEM Canonical)',
-          Source_Confidence: 'OEM_OFFICIAL',
+          Source: 'Fallback Synthesizer (Gemini API Unreachable)',
+          Source_Confidence: 'FALLBACK_GENERATED',
           Typical_Scrap_Weight_kg: isCV ? 4500 : is2W ? 120 : 1250,
         },
       };
@@ -226,8 +232,8 @@ Conduct automated research and return:
           power_ps: rec.Power_PS,
           torque_nm: rec.Torque_Nm,
           official_model_url: rec.Official_Model_URL,
-          source: rec.Source || 'ADWITIX Research Pipeline',
-          source_confidence: rec.Source_Confidence || 'OEM_OFFICIAL',
+          source: isFallback ? 'fallback' : (rec.Source || 'Gemini AI Research Pipeline'),
+          source_confidence: isFallback ? 'FALLBACK_GENERATED' : (rec.Source_Confidence || 'OEM_OFFICIAL'),
           typical_scrap_weight_kg: rec.Typical_Scrap_Weight_kg,
         });
 
@@ -240,8 +246,11 @@ Conduct automated research and return:
     }
 
     return {
-      success: true,
-      source: 'MySQL Database (Persisted from Research Pipeline)',
+      success: !isFallback,
+      data_source: isFallback ? 'fallback' : 'gemini_ingestion',
+      is_fallback: isFallback,
+      error_message: fetchError,
+      source: isFallback ? 'Fallback Synthesizer (Gemini API Failed)' : 'Gemini AI Ingestion Pipeline',
       researchResult,
       savedRecord,
       timestamp: new Date().toISOString(),

@@ -31,9 +31,10 @@ import { INITIAL_COMMODITY_FEEDS, INITIAL_MATERIAL_ARCHETYPES } from '../data/ri
 
 interface PublicValuationQueryProps {
   records: FlatVehicleRecord[];
+  onRefreshFromDb?: () => void;
 }
 
-export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ records }) => {
+export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ records, onRefreshFromDb }) => {
   const { activeMarket, formatCurrency, convertCurrency } = useMarket();
 
   // Mode: 'database' | 'custom'
@@ -65,6 +66,64 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [liveRiverFeeds, setLiveRiverFeeds] = useState<CommodityRiverFeed[]>([]);
+
+  // Dynamic OEM & Variant discovery state
+  const [isDiscoveringOem, setIsDiscoveringOem] = useState<boolean>(false);
+  const [isDiscoveringVariants, setIsDiscoveringVariants] = useState<boolean>(false);
+  const [discoveryNotice, setDiscoveryNotice] = useState<string | null>(null);
+
+  const handleAutoDiscoverOem = async (oemName: string) => {
+    setIsDiscoveringOem(true);
+    setDiscoveryNotice(null);
+    try {
+      const res = await fetch('/api/v1/oem/auto-discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oem_name: oemName }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setDiscoveryNotice(`⚡ Dynamic OEM Engine: Found & ingested ${json.discovered_count} active model(s) for ${json.oem_name}!`);
+        if (onRefreshFromDb) {
+          await onRefreshFromDb();
+        }
+      } else {
+        setDiscoveryNotice(`Notice: OEM Auto discovery completed.`);
+      }
+    } catch (err) {
+      console.error('Auto-discovery error:', err);
+      setDiscoveryNotice('Error triggering dynamic OEM discovery engine.');
+    } finally {
+      setIsDiscoveringOem(false);
+    }
+  };
+
+  const handleAutoDiscoverModelVariants = async (oemName: string, modelName: string) => {
+    if (!oemName || !modelName) return;
+    setIsDiscoveringVariants(true);
+    setDiscoveryNotice(null);
+    try {
+      const res = await fetch('/api/v1/model/auto-discover-variants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oem_name: oemName, model_name: modelName }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setDiscoveryNotice(`⚡ Dynamic Variant Engine: Discovered & ingested ${json.discovered_count} live trim variants for ${json.model_name} (${json.oem_name}) into database!`);
+        if (onRefreshFromDb) {
+          await onRefreshFromDb();
+        }
+      } else {
+        setDiscoveryNotice(`Notice: Variant discovery completed.`);
+      }
+    } catch (err) {
+      console.error('Variant discovery error:', err);
+      setDiscoveryNotice('Error triggering dynamic model variant discovery engine.');
+    } finally {
+      setIsDiscoveringVariants(false);
+    }
+  };
 
   const certRefElement = useRef<HTMLDivElement>(null);
 
@@ -363,66 +422,127 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
 
           {/* Database Mode Fields */}
           {entryMode === 'database' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  OEM / Manufacturer
-                </label>
-                <select
-                  value={selectedManufacturer}
-                  onChange={(e) => {
-                    setSelectedManufacturer(e.target.value);
-                    const newModels = records.filter(r => r.Manufacturer === e.target.value);
-                    if (newModels.length > 0) {
-                      setSelectedModel(newModels[0].Model);
-                      setSelectedVariantId(newModels[0].Variant_ID || newModels[0].Variant);
-                    }
-                  }}
-                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  {oemList.map(oem => (
-                    <option key={oem} value={oem}>{oem}</option>
-                  ))}
-                </select>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    OEM / Manufacturer
+                  </label>
+                  <select
+                    value={selectedManufacturer}
+                    onChange={(e) => {
+                      setSelectedManufacturer(e.target.value);
+                      const newModels = records.filter(r => r.Manufacturer === e.target.value);
+                      if (newModels.length > 0) {
+                        setSelectedModel(newModels[0].Model);
+                        setSelectedVariantId(newModels[0].Variant_ID || newModels[0].Variant);
+                      }
+                    }}
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    {oemList.map(oem => (
+                      <option key={oem} value={oem}>{oem}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Vehicle Model
+                  </label>
+                  <select
+                    value={selectedModel}
+                    onChange={(e) => {
+                      setSelectedModel(e.target.value);
+                      const newVariants = records.filter(r => r.Manufacturer === selectedManufacturer && r.Model === e.target.value);
+                      if (newVariants.length > 0) {
+                        setSelectedVariantId(newVariants[0].Variant_ID || newVariants[0].Variant);
+                      }
+                    }}
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    {modelList.map(mod => (
+                      <option key={mod} value={mod}>{mod}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Trim Variant
+                  </label>
+                  <select
+                    value={selectedVariantId}
+                    onChange={(e) => setSelectedVariantId(e.target.value)}
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    {variantList.map(v => (
+                      <option key={v.Variant_ID || v.Variant} value={v.Variant_ID || v.Variant}>
+                        {v.Variant} ({v.Fuel_Type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Vehicle Model
-                </label>
-                <select
-                  value={selectedModel}
-                  onChange={(e) => {
-                    setSelectedModel(e.target.value);
-                    const newVariants = records.filter(r => r.Manufacturer === selectedManufacturer && r.Model === e.target.value);
-                    if (newVariants.length > 0) {
-                      setSelectedVariantId(newVariants[0].Variant_ID || newVariants[0].Variant);
-                    }
-                  }}
-                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  {modelList.map(mod => (
-                    <option key={mod} value={mod}>{mod}</option>
-                  ))}
-                </select>
+              {/* Dynamic OEM Model & Variant Auto-Discovery Trigger */}
+              <div className="mt-3 pt-3 border-t border-slate-200 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 text-xs text-slate-600">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                    <span>
+                      Variants in DB for <strong>{selectedModel}</strong>: <strong className="text-blue-700">{variantList.length} trim(s)</strong>
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleAutoDiscoverModelVariants(selectedManufacturer, selectedModel)}
+                      disabled={isDiscoveringVariants || !selectedModel}
+                      className="inline-flex items-center space-x-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg px-3 py-1.5 transition disabled:opacity-50 shadow-sm"
+                    >
+                      {isDiscoveringVariants ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                          <span>Fetching Live Trims for {selectedModel}...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>⚡ Fetch All Live Variants for {selectedModel}</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleAutoDiscoverOem(selectedManufacturer)}
+                      disabled={isDiscoveringOem}
+                      className="inline-flex items-center space-x-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-3 py-1.5 transition disabled:opacity-50"
+                    >
+                      {isDiscoveringOem ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                          <span>Auto-Discovering Models for {selectedManufacturer}...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-3.5 h-3.5 text-blue-600" />
+                          <span>⚡ Discover Models for {selectedManufacturer}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Trim Variant
-                </label>
-                <select
-                  value={selectedVariantId}
-                  onChange={(e) => setSelectedVariantId(e.target.value)}
-                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  {variantList.map(v => (
-                    <option key={v.Variant_ID || v.Variant} value={v.Variant_ID || v.Variant}>
-                      {v.Variant} ({v.Fuel_Type})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {discoveryNotice && (
+                <div className="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800 flex items-center space-x-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span>{discoveryNotice}</span>
+                </div>
+              )}
             </div>
           ) : (
             /* Custom Mode Fields */

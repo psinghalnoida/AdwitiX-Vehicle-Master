@@ -13,7 +13,7 @@ export type TransmissionType = 'Manual' | 'Automatic' | 'AMT' | 'DCT' | 'DCA' | 
 export type DriveType = 'FWD' | 'RWD' | 'AWD' | '4WD' | '2WD (Rear Chain)' | '2WD (Belt Drive)' | '4x2 Heavy' | '6x4 Heavy' | '8x4 Heavy';
 export type LaunchStatus = 'Current' | 'Verification Pending' | 'Obsolete / Discontinued' | 'Newly Discovered Entrant';
 export type OEMStatus = 'Active Operational' | 'Newly Discovered Entrant' | 'Operations Ceased (Data Frozen)';
-export type SourceConfidence = 'OEM_OFFICIAL' | 'THIRD_PARTY_SCRAPER' | 'UNVERIFIED_SOURCE';
+export type SourceConfidence = 'OEM_OFFICIAL' | 'THIRD_PARTY_SCRAPER' | 'UNVERIFIED_SOURCE' | 'SEED_DEMO_DATA' | 'FALLBACK_DATA' | 'CARWALE_DIRECT' | 'CARWALE_AI_SEARCH_EXTRACTED';
 
 export interface Manufacturer {
   Manufacturer_ID: string;
@@ -131,6 +131,8 @@ export interface VehicleImage {
   Image_URL: string;
 }
 
+export type DataOrigin = 'live_db' | 'gemini_ingestion' | 'carwale_ingestion' | 'manual_entry' | 'seed' | 'fallback';
+
 export interface FlatVehicleRecord {
   Canonical_Vehicle_ID?: string;
   Manufacturer: string;
@@ -148,6 +150,9 @@ export interface FlatVehicleRecord {
   Official_Model_URL: string;
   Source: string;
   Source_Confidence?: SourceConfidence;
+  Data_Source?: DataOrigin;
+  Data_Source_Label?: string;
+  Is_Fallback?: boolean;
   Kerb_Weight_kg?: number | string;
   // Extended fields for rich details
   Power_PS?: number | string;
