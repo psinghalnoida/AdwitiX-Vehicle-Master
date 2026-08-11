@@ -106,7 +106,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     const dbHost = process.env.DATABASE_URL ? (process.env.DATABASE_URL.split('@')[1] || 'Connected').split('/')[0] : 'Not Set';
     const hasGemini = Boolean(process.env.GEMINI_API_KEY);
 
@@ -117,6 +117,21 @@ async function startServer() {
     console.log(`🇮🇳 India Catalog Sync: ${SYNC_ON_BOOT ? 'Boot +' : ''} every ${Math.round(SYNC_INTERVAL_MS / 3600000)}h (OEM → Model → Variant + River)`);
     console.log('----------------------------------------------------');
   });
+
+  const shutdown = async (signal: string) => {
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+    server.close(() => process.exit(0));
+  };
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
 }
 
-startServer();
+startServer().catch((error) => {
+  console.error('Server startup failed:', error);
+  process.exit(1);
+});

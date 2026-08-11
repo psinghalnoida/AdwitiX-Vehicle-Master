@@ -267,7 +267,8 @@ SELECT
   vh.total_recovery_value_trv_inr,
   vh.verification_flag
 FROM `valuation_history` vh
-JOIN `vw_canonical_vehicle_master` vm ON vh.variant_id = vm.variant_name;
+JOIN `vehicle_variants` v ON vh.variant_id = v.variant_id
+JOIN `vw_canonical_vehicle_master` vm ON v.variant_name = vm.variant_name;
 
 -- =============================================================================
 -- END OF ADWITIX MYSQL DDL SCRIPT
