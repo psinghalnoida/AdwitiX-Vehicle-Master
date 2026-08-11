@@ -2,11 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 
-const NEW_DB_URL = 'mysql://u619498811_live_survey:*1VQ%7CzqP@62.72.28.32:3306/u619498811_live_survey';
-if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes('103.25.128.136') || process.env.DATABASE_URL.includes('136.25.128.136') || process.env.DATABASE_URL.includes('salvage') || process.env.DATABASE_URL.includes('127.0.0.1')) {
-  process.env.DATABASE_URL = NEW_DB_URL;
-}
-
 import { createServer as createViteServer } from 'vite';
 import apiRoutes from './src/routes';
 import { errorHandler } from './src/middleware/errorHandler';

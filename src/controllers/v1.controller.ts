@@ -660,13 +660,33 @@ function recordConnectionAttempt(log: Omit<ConnectionAttemptLog, 'id'>) {
   }
 }
 
+function getDatabaseTargetDetails() {
+  const rawUrl = process.env.DATABASE_URL || '';
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'mysql:') {
+      throw new Error('Unsupported protocol');
+    }
+
+    return {
+      host: parsed.hostname || 'unknown-host',
+      port: Number(parsed.port || '3306'),
+      dbName: parsed.pathname.replace(/^\//, '') || 'unknown-db',
+      maskedUrl: rawUrl.replace(/:([^:@]+)@/, ':***@'),
+    };
+  } catch {
+    return {
+      host: 'unknown-host',
+      port: 3306,
+      dbName: 'unknown-db',
+      maskedUrl: 'DATABASE_URL not configured or invalid mysql:// URL',
+    };
+  }
+}
+
 export async function getDiagnostics(req: Request, res: Response, next: NextFunction) {
   const startTime = Date.now();
-  const targetHost = '62.72.28.32';
-  const targetPort = 3306;
-  const targetDb = 'u619498811_live_survey';
-  const dbUrl = process.env.DATABASE_URL || `mysql://u619498811_live_survey:*1VQ%7CzqP@${targetHost}:${targetPort}/${targetDb}`;
-  const maskedUrl = dbUrl.replace(/:([^:@]+)@/, ':***@');
+  const { host: targetHost, port: targetPort, dbName: targetDb, maskedUrl } = getDatabaseTargetDetails();
   const target = `${targetHost}:${targetPort}`;
 
   try {
