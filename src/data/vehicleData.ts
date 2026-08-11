@@ -1,4 +1,5 @@
 import { Manufacturer, VehicleModel, Variant, Specification, VehicleImage, FlatVehicleRecord, VehicleCategory } from '../types';
+import { buildSalvageAttributes, estimateScrapWeightKg } from '../lib/vehicleIds';
 
 export const INITIAL_MANUFACTURERS: Manufacturer[] = [
   // Passenger Vehicles (PV) - 14 OEMs
@@ -173,7 +174,7 @@ export const INITIAL_MODELS: VehicleModel[] = [
   { Model_ID: 'MOD032F', Manufacturer_ID: 'MFG038', Model_Name: 'F77 Mach 2', Category: 'Two-Wheeler', Launch_Date: '2024-04-24', Discontinued_Date: 'N/A', Body_Type: 'Motorcycle', Official_Model_URL: 'https://www.ultraviolette.com' },
 ];
 
-export const INITIAL_VARIANTS: Variant[] = [
+const SEED_VARIANTS_RAW: Variant[] = [
   // Passenger Vehicles
   // Maruti Suzuki Swift
   { Variant_ID: 'VAR001', Model_ID: 'MOD001', Variant_Name: 'LXi 1.2 Petrol Manual', Fuel: 'Petrol', Transmission: 'Manual', Drive: 'FWD', Seats: 5, Engine: '1197cc', Battery: 'N/A', Status: 'Current', Source: 'Maruti Suzuki OEM Official Website Spec Sheet' },
@@ -370,7 +371,7 @@ export const INITIAL_VARIANTS: Variant[] = [
   { Variant_ID: 'VAR214', Model_ID: 'MOD028', Variant_Name: 'TVS Jupiter 125 Disc Bluetooth', Fuel: 'Petrol', Transmission: 'Automatic', Drive: 'FWD', Seats: 2, Engine: '124.8cc', Battery: 'N/A', Status: 'Current', Source: 'OEM 2W Catalogue' },
 ];
 
-export const INITIAL_SPECIFICATIONS: Specification[] = [
+const SEED_SPECIFICATIONS_RAW: Specification[] = [
   // Passenger ICE & EVs
   { 
     Variant_ID: 'VAR004', Power_PS: 69.7, Torque_Nm: 101.8, Fuel_Tank_L: 55, Kerb_Weight_kg: 990, Ground_Clearance_mm: 163, Tyres: '165/80 R14',
@@ -861,6 +862,270 @@ export const INITIAL_SPECIFICATIONS: Specification[] = [
     Known_Salvage_Demand: 'High (Family Scooter Chassis & Battery Module)'
   }
 ];
+
+function estimatePowerTorque(variant: Variant, category: string): { power: number; torque: number } {
+  const fuel = (variant.Fuel || '').toLowerCase();
+  const engine = variant.Engine || '';
+  const ccMatch = engine.match(/(\d{2,5})/);
+  const cc = ccMatch ? Number(ccMatch[1]) : 1200;
+  const isTwoWheeler = category.toLowerCase().includes('two');
+  const isCv = category.toLowerCase().includes('commercial');
+
+  if (fuel.includes('electric')) {
+    if (isTwoWheeler) return { power: 8, torque: 25 };
+    if (isCv) return { power: 120, torque: 250 };
+    return { power: 150, torque: 250 };
+  }
+  if (isTwoWheeler) {
+    return { power: Math.max(5, Math.round(cc / 20)), torque: Math.max(8, Math.round(cc / 15)) };
+  }
+  if (isCv) {
+    return { power: Math.max(70, Math.round(cc / 25)), torque: Math.max(200, Math.round(cc / 5)) };
+  }
+  const power = Math.max(70, Math.round(cc / 12));
+  const torque = fuel.includes('diesel') ? Math.round(power * 2.1) : Math.round(power * 1.35);
+  return { power, torque };
+}
+
+function synthesizeDefaultVariantsForModel(model: VehicleModel): Variant[] {
+  const isTwoWheeler = model.Category === 'Two-Wheeler';
+  const isCv = model.Category === 'Commercial Vehicle';
+  const isEvModel = /ev|electric|ioniq|seal|nexon\.?ev|curvv\s*ev|punch\s*ev|tiago\s*ev|tigor\s*ev|s1|ather|ola|revolt|okinawa|ampere|ultraviolette|optima|praise|nexus|f77/i.test(model.Model_Name);
+
+  if (isTwoWheeler) {
+    if (isEvModel) {
+      return [
+        {
+          Variant_ID: `VAR_AUTO_${model.Model_ID}_STD`,
+          Model_ID: model.Model_ID,
+          Variant_Name: `${model.Model_Name} Standard`,
+          Fuel: 'Electric',
+          Transmission: 'Direct Drive',
+          Drive: '2WD (Belt Drive)',
+          Seats: 2,
+          Engine: 'N/A',
+          Battery: '3.5 kWh',
+          Status: 'Current',
+          Source: 'ADWITIX Seed Completeness Synthesizer',
+          Source_Confidence: 'SEED_DEMO_DATA',
+        },
+        {
+          Variant_ID: `VAR_AUTO_${model.Model_ID}_TOP`,
+          Model_ID: model.Model_ID,
+          Variant_Name: `${model.Model_Name} Long Range`,
+          Fuel: 'Electric',
+          Transmission: 'Direct Drive',
+          Drive: '2WD (Belt Drive)',
+          Seats: 2,
+          Engine: 'N/A',
+          Battery: '5.1 kWh',
+          Status: 'Current',
+          Source: 'ADWITIX Seed Completeness Synthesizer',
+          Source_Confidence: 'SEED_DEMO_DATA',
+        },
+      ];
+    }
+    return [
+      {
+        Variant_ID: `VAR_AUTO_${model.Model_ID}_STD`,
+        Model_ID: model.Model_ID,
+        Variant_Name: `${model.Model_Name} Standard`,
+        Fuel: 'Petrol',
+        Transmission: 'Manual',
+        Drive: '2WD (Rear Chain)',
+        Seats: 2,
+        Engine: '150cc',
+        Battery: 'N/A',
+        Status: 'Current',
+        Source: 'ADWITIX Seed Completeness Synthesizer',
+        Source_Confidence: 'SEED_DEMO_DATA',
+      },
+      {
+        Variant_ID: `VAR_AUTO_${model.Model_ID}_TOP`,
+        Model_ID: model.Model_ID,
+        Variant_Name: `${model.Model_Name} Top Spec`,
+        Fuel: 'Petrol',
+        Transmission: 'Manual',
+        Drive: '2WD (Rear Chain)',
+        Seats: 2,
+        Engine: '200cc',
+        Battery: 'N/A',
+        Status: 'Current',
+        Source: 'ADWITIX Seed Completeness Synthesizer',
+        Source_Confidence: 'SEED_DEMO_DATA',
+      },
+    ];
+  }
+
+  if (isCv) {
+    return [
+      {
+        Variant_ID: `VAR_AUTO_${model.Model_ID}_STD`,
+        Model_ID: model.Model_ID,
+        Variant_Name: `${model.Model_Name} Standard`,
+        Fuel: isEvModel ? 'Electric' : 'Diesel',
+        Transmission: isEvModel ? 'Direct Drive' : 'Manual',
+        Drive: isEvModel ? 'RWD' : '4x2 Heavy',
+        Seats: 3,
+        Engine: isEvModel ? 'N/A' : '2500cc Diesel',
+        Battery: isEvModel ? '40 kWh' : 'N/A',
+        Status: 'Current',
+        Source: 'ADWITIX Seed Completeness Synthesizer',
+        Source_Confidence: 'SEED_DEMO_DATA',
+      },
+    ];
+  }
+
+  if (isEvModel) {
+    return [
+      {
+        Variant_ID: `VAR_AUTO_${model.Model_ID}_MR`,
+        Model_ID: model.Model_ID,
+        Variant_Name: `${model.Model_Name} Medium Range`,
+        Fuel: 'Electric',
+        Transmission: 'Automatic',
+        Drive: 'FWD',
+        Seats: 5,
+        Engine: 'N/A',
+        Battery: '40 kWh',
+        Status: 'Current',
+        Source: 'ADWITIX Seed Completeness Synthesizer',
+        Source_Confidence: 'SEED_DEMO_DATA',
+      },
+      {
+        Variant_ID: `VAR_AUTO_${model.Model_ID}_LR`,
+        Model_ID: model.Model_ID,
+        Variant_Name: `${model.Model_Name} Long Range`,
+        Fuel: 'Electric',
+        Transmission: 'Automatic',
+        Drive: 'FWD',
+        Seats: 5,
+        Engine: 'N/A',
+        Battery: '60 kWh',
+        Status: 'Current',
+        Source: 'ADWITIX Seed Completeness Synthesizer',
+        Source_Confidence: 'SEED_DEMO_DATA',
+      },
+    ];
+  }
+
+  return [
+    {
+      Variant_ID: `VAR_AUTO_${model.Model_ID}_BASE`,
+      Model_ID: model.Model_ID,
+      Variant_Name: `${model.Model_Name} Base Petrol MT`,
+      Fuel: 'Petrol',
+      Transmission: 'Manual',
+      Drive: 'FWD',
+      Seats: model.Body_Type === 'MPV' ? 7 : 5,
+      Engine: '1197cc',
+      Battery: 'N/A',
+      Status: 'Current',
+      Source: 'ADWITIX Seed Completeness Synthesizer',
+      Source_Confidence: 'SEED_DEMO_DATA',
+    },
+    {
+      Variant_ID: `VAR_AUTO_${model.Model_ID}_TOP`,
+      Model_ID: model.Model_ID,
+      Variant_Name: `${model.Model_Name} Top Petrol AT`,
+      Fuel: 'Petrol',
+      Transmission: 'Automatic',
+      Drive: 'FWD',
+      Seats: model.Body_Type === 'MPV' ? 7 : 5,
+      Engine: '1498cc',
+      Battery: 'N/A',
+      Status: 'Current',
+      Source: 'ADWITIX Seed Completeness Synthesizer',
+      Source_Confidence: 'SEED_DEMO_DATA',
+    },
+    {
+      Variant_ID: `VAR_AUTO_${model.Model_ID}_CNG`,
+      Model_ID: model.Model_ID,
+      Variant_Name: `${model.Model_Name} CNG MT`,
+      Fuel: 'CNG',
+      Transmission: 'Manual',
+      Drive: 'FWD',
+      Seats: model.Body_Type === 'MPV' ? 7 : 5,
+      Engine: '1197cc',
+      Battery: 'N/A',
+      Status: 'Current',
+      Source: 'ADWITIX Seed Completeness Synthesizer',
+      Source_Confidence: 'SEED_DEMO_DATA',
+    },
+  ];
+}
+
+function synthesizeSpecForVariant(variant: Variant, model?: VehicleModel): Specification {
+  const category = model?.Category || 'Passenger Vehicle';
+  const bodyType = model?.Body_Type || 'SUV';
+  const { power, torque } = estimatePowerTorque(variant, category);
+  const salvage = buildSalvageAttributes({
+    category,
+    bodyType,
+    fuelType: variant.Fuel,
+    transmission: variant.Transmission,
+    engineCc: variant.Engine,
+    batteryKwh: variant.Battery,
+  });
+  const scrap = estimateScrapWeightKg({
+    category,
+    bodyType,
+    fuelType: variant.Fuel,
+    seating: variant.Seats,
+  });
+  const isEv = (variant.Fuel || '').toLowerCase().includes('electric');
+  const isTwoWheeler = category === 'Two-Wheeler';
+
+  return {
+    Variant_ID: variant.Variant_ID,
+    Power_PS: power,
+    Torque_Nm: torque,
+    Fuel_Tank_L: isEv ? 'N/A' : isTwoWheeler ? 12 : 45,
+    Kerb_Weight_kg: scrap,
+    Ground_Clearance_mm: salvage.ground_clearance_mm,
+    Tyres: isTwoWheeler ? '90/90-12' : '205/65 R16',
+    Payload_Capacity_kg: salvage.payload_capacity_kg,
+    Seat_Height_mm: isTwoWheeler ? 780 : undefined,
+    Engine_Type: isEv
+      ? `Electric Traction Motor (${variant.Battery || 'N/A'})`
+      : `${variant.Engine || 'N/A'} ${variant.Fuel} Powertrain`,
+    Gearbox: variant.Transmission,
+    Airbags_Count: isTwoWheeler ? 0 : category === 'Commercial Vehicle' ? 2 : 6,
+    Battery_Position: isEv ? 'Underfloor / Pack Enclosure' : '12V Engine Bay',
+    Motor_Position: isEv ? 'Drive Axle Traction Motor' : 'N/A (ICE Powertrain)',
+    Typical_Scrap_Weight_kg: scrap,
+    Major_Assemblies: salvage.major_assemblies,
+    High_Value_Parts: salvage.high_value_parts,
+    Known_Salvage_Demand: salvage.known_salvage_demand,
+  };
+}
+
+/** Ensure every seeded model has at least one trim variant. */
+const synthesizedVariants: Variant[] = INITIAL_MODELS
+  .filter(model => !SEED_VARIANTS_RAW.some(v => v.Model_ID === model.Model_ID))
+  .flatMap(synthesizeDefaultVariantsForModel);
+
+export const INITIAL_VARIANTS: Variant[] = [...SEED_VARIANTS_RAW, ...synthesizedVariants];
+
+/** One complete specification row for every seeded variant (authored + synthesized). */
+export const INITIAL_SPECIFICATIONS: Specification[] = (() => {
+  const byId = new Map<string, Specification>();
+  const modelById = new Map(INITIAL_MODELS.map(m => [m.Model_ID, m]));
+
+  for (const spec of SEED_SPECIFICATIONS_RAW) {
+    if (INITIAL_VARIANTS.some(v => v.Variant_ID === spec.Variant_ID)) {
+      byId.set(spec.Variant_ID, spec);
+    }
+  }
+
+  for (const variant of INITIAL_VARIANTS) {
+    if (!byId.has(variant.Variant_ID)) {
+      byId.set(variant.Variant_ID, synthesizeSpecForVariant(variant, modelById.get(variant.Model_ID)));
+    }
+  }
+
+  return Array.from(byId.values());
+})();
 
 export const INITIAL_IMAGES: VehicleImage[] = [];
 
