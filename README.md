@@ -53,7 +53,26 @@ Target GitHub Repository: `https://github.com/psinghalnoida/AdwitiX-Vehicle-Mast
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Motion Animation.
 - **Backend**: Node.js, Express.js (custom full-stack server), `@google/genai` (Gemini API SDK), `tsx`, `esbuild`.
-- **Database Architecture**: In-memory & JSON schema relational data model ready for PostgreSQL / Cloud SQL persistence.
+- **Database Architecture**: Prisma ORM with MySQL (`schema_mysql.sql` + `prisma/schema.prisma`).
+- **India Catalog Sync**: Boot + periodic OEM → Model → Variant upsert pipeline (`IndiaCatalogSyncService`) with CarWale/Gemini live refresh and seed/synthesizer fallback.
+
+---
+
+## 🇮🇳 India Catalog Sync (Make / Model / Variant)
+
+The server now keeps **India-market vehicles** updated automatically:
+
+1. On boot (default ~15s after start) and every 24h thereafter
+2. Manual trigger: `POST /api/scheduler/india-catalog-sync` (also aliased under `/api/v1/scheduler/...`)
+3. Daily scan: `POST /api/scheduler/daily-scan` now defaults to full India sync
+
+Each cycle:
+- Refreshes the India OEM seed baseline (MFG001–MFG038+)
+- Live-fetches models/variants per OEM via CarWale/Gemini when `GEMINI_API_KEY` is set
+- Upserts with **stable IDs** so details are updated instead of duplicated
+- Refreshes commodity river rates used by River & Concoction
+
+Environment knobs (see `.env.example`): `INDIA_CATALOG_SYNC_*`, `INDIA_SYNC_MAX_OEMS`, `INDIA_SYNC_DEEP_VARIANTS`.
 
 ---
 

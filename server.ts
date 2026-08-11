@@ -7,24 +7,33 @@ import apiRoutes from './src/routes';
 import { errorHandler } from './src/middleware/errorHandler';
 import { VehicleService } from './src/services/vehicle.service';
 import { RiverService } from './src/services/river.service';
-import { GeminiIngestionService } from './src/services/geminiIngestion.service';
+import { indiaCatalogSyncService } from './src/services/indiaCatalogSync.service';
 
 const vehicleService = new VehicleService();
 const riverService = new RiverService();
-const geminiIngestionService = new GeminiIngestionService();
 
-// Initialize Daily Background Gemini Ingestion Cron (Runs daily every 24h & initial boot sync)
-const DAILY_MS = 24 * 60 * 60 * 1000;
-setTimeout(() => {
-  geminiIngestionService.runDailySync().catch(err => console.error('Initial daily sync failed:', err));
-}, 10000);
+// India full-catalog sync: boot + periodic refresh of all makes/models/variants + river rates
+const SYNC_INTERVAL_MS = Number(process.env.INDIA_CATALOG_SYNC_INTERVAL_MS || 24 * 60 * 60 * 1000);
+const SYNC_BOOT_DELAY_MS = Number(process.env.INDIA_CATALOG_SYNC_BOOT_DELAY_MS || 15000);
+const SYNC_ON_BOOT = process.env.INDIA_CATALOG_SYNC_ON_BOOT !== '0';
+
+if (SYNC_ON_BOOT) {
+  setTimeout(() => {
+    indiaCatalogSyncService
+      .runFullIndiaSync()
+      .catch(err => console.error('Initial India catalog sync failed:', err));
+  }, SYNC_BOOT_DELAY_MS);
+}
+
 setInterval(() => {
-  geminiIngestionService.runDailySync().catch(err => console.error('Scheduled daily sync failed:', err));
-}, DAILY_MS);
+  indiaCatalogSyncService
+    .runFullIndiaSync()
+    .catch(err => console.error('Scheduled India catalog sync failed:', err));
+}, Math.max(SYNC_INTERVAL_MS, 60_000));
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
 
   app.use(express.json({ limit: '10mb' }));
 
@@ -33,7 +42,12 @@ async function startServer() {
     res.json({
       status: 'ok',
       hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
-      database: 'Prisma ORM (Connected)',
+      database: process.env.DATABASE_URL ? 'Prisma ORM (Configured)' : 'Not configured',
+      indiaCatalogSync: {
+        onBoot: SYNC_ON_BOOT,
+        intervalMs: SYNC_INTERVAL_MS,
+        bootDelayMs: SYNC_BOOT_DELAY_MS,
+      },
       timestamp: new Date().toISOString(),
     });
   });
@@ -99,8 +113,8 @@ async function startServer() {
     console.log('----------------------------------------------------');
     console.log(`🚀 ADWITIX Automotive Intelligence Server running on http://0.0.0.0:${PORT}`);
     console.log(`🗄️ Database URL Host: ${dbHost}`);
-    console.log(`🤖 GEMINI_API_KEY: ${hasGemini ? '✅ Present & Active' : '⚠️ Missing (Will use fallback synthesizer)'}`);
-    console.log('🔄 24-Hour Ingestion Cycle: Active (Syncs Gemini + CarWale -> MySQL DB)');
+    console.log(`🤖 GEMINI_API_KEY: ${hasGemini ? '✅ Present & Active' : '⚠️ Missing (Will use India seed + synthesizer)'}`);
+    console.log(`🇮🇳 India Catalog Sync: ${SYNC_ON_BOOT ? 'Boot +' : ''} every ${Math.round(SYNC_INTERVAL_MS / 3600000)}h (OEM → Model → Variant + River)`);
     console.log('----------------------------------------------------');
   });
 }

@@ -2,12 +2,61 @@ import { VehicleRepository } from '../repositories/vehicle.repository';
 import { INITIAL_ASSEMBLIES } from '../data/assemblyData';
 import { buildCanonicalFromFlatRecord, matchFreeTextToCanonicalIdentity, generateCanonicalId } from '../data/canonicalData';
 import { CanonicalVehicleIdentity, AssemblyMaster } from '../types';
+import {
+  buildSalvageAttributes,
+  estimateScrapWeightKg,
+  normalizeBodyType,
+  normalizeCategory,
+  normalizeDriveType,
+  normalizeFuelType,
+  normalizeTransmission,
+  stableManufacturerId,
+  stableModelId,
+  stableVariantId,
+} from '../lib/vehicleIds';
 
 export class VehicleService {
   private repo: VehicleRepository;
+  private manufacturerCache: Map<string, any> | null = null;
+  private manufacturerCacheAt = 0;
 
   constructor() {
     this.repo = new VehicleRepository();
+  }
+
+  private async resolveManufacturer(manufacturerName: string) {
+    const now = Date.now();
+    if (!this.manufacturerCache || now - this.manufacturerCacheAt > 30_000) {
+      const all = await this.repo.getAllManufacturers().catch(() => []);
+      this.manufacturerCache = new Map<string, any>();
+      for (const m of all as any[]) {
+        this.manufacturerCache.set(String(m.manufacturer_name || '').toLowerCase(), m);
+      }
+      this.manufacturerCacheAt = now;
+    }
+
+    const needle = manufacturerName.toLowerCase().trim();
+    if (this.manufacturerCache.has(needle)) {
+      return this.manufacturerCache.get(needle);
+    }
+
+    for (const [name, mfg] of this.manufacturerCache.entries()) {
+      if (name.includes(needle) || needle.includes(name)) {
+        return mfg;
+      }
+    }
+
+    const found = await this.repo.findManufacturerByName(manufacturerName);
+    if (found) {
+      this.manufacturerCache.set(String(found.manufacturer_name).toLowerCase(), found);
+    }
+    return found;
+  }
+
+  /** Invalidate OEM cache after bulk sync writes. */
+  invalidateManufacturerCache() {
+    this.manufacturerCache = null;
+    this.manufacturerCacheAt = 0;
   }
 
   async getCanonicalIdentities(): Promise<CanonicalVehicleIdentity[]> {
@@ -214,60 +263,120 @@ export class VehicleService {
     seating_capacity?: number;
     power_ps?: string;
     torque_nm?: string;
+    ground_clearance_mm?: string;
+    payload_capacity_kg?: string;
+    major_assemblies?: string;
+    high_value_parts?: string;
+    known_salvage_demand?: string;
     official_model_url?: string;
     typical_scrap_weight_kg?: number;
     source?: string;
     source_confidence?: string;
+    status?: string;
+    country?: string;
   }) {
-    const mfgId = `MFG_CUST_${record.manufacturer.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
-    const modelId = `MOD_CUST_${record.model.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
-    const variantId = `VAR_CUST_${record.variant.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}_${Date.now().toString().slice(-4)}`;
+    const category = normalizeCategory(record.category, record.body_type);
+    const bodyType = normalizeBodyType(record.body_type, category);
+    const fuelType = normalizeFuelType(record.fuel_type);
+    const transmission = normalizeTransmission(record.transmission);
+    const driveType = normalizeDriveType(record.drive_type, category, bodyType);
+    const seating = Number(record.seating_capacity) || (category === 'Two-Wheeler' ? 2 : 5);
+    const manufacturerName = record.manufacturer.trim();
+    const modelName = record.model.trim();
+    const variantName = record.variant.trim();
 
-    // Ensure Manufacturer
-    try {
-      await this.repo.createManufacturer({
-        manufacturer_id: mfgId,
-        manufacturer_name: record.manufacturer,
-        website: `https://www.${record.manufacturer.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
-        category: record.category || 'Passenger Vehicle',
-      });
-    } catch {
-      // Manufacturer might already exist
+    // Prefer existing seeded OEM rows so India catalog stays attached to MFG001..MFG038.
+    const existingMfg = await this.resolveManufacturer(manufacturerName);
+    const mfgId = existingMfg?.manufacturer_id || stableManufacturerId(manufacturerName);
+
+    const existingModels = existingMfg?.models || [];
+    const existingModel = existingModels.find((m: any) =>
+      String(m.model_name || '').toLowerCase() === modelName.toLowerCase(),
+    );
+    const modelId = existingModel?.model_id || stableModelId(manufacturerName, modelName);
+
+    // Prefer an existing variant natural key on the same model to avoid seed/live duplicates.
+    const existingVariant = await this.repo.findVariantByNaturalKey({
+      model_id: modelId,
+      variant_name: variantName,
+      fuel_type: fuelType,
+      transmission,
+    });
+
+    const variantId = existingVariant?.variant_id
+      || stableVariantId(manufacturerName, modelName, variantName, fuelType, transmission);
+
+    const salvage = buildSalvageAttributes({
+      category,
+      bodyType,
+      fuelType,
+      transmission,
+      engineCc: record.engine_cc,
+      batteryKwh: record.battery_capacity_kwh,
+    });
+
+    const scrapWeight = record.typical_scrap_weight_kg
+      || estimateScrapWeightKg({ category, bodyType, fuelType, seating });
+
+    await this.repo.createManufacturer({
+      manufacturer_id: mfgId,
+      manufacturer_name: existingMfg?.manufacturer_name || manufacturerName,
+      website: existingMfg?.website || `https://www.${manufacturerName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+      country: record.country || existingMfg?.country || 'India',
+      category: existingMfg?.category || category,
+      oem_status: 'Active Operational',
+    });
+
+    // Keep cache coherent for subsequent upserts in the same sync batch.
+    if (this.manufacturerCache) {
+      this.manufacturerCache.set(
+        (existingMfg?.manufacturer_name || manufacturerName).toLowerCase(),
+        {
+          ...(existingMfg || {}),
+          manufacturer_id: mfgId,
+          manufacturer_name: existingMfg?.manufacturer_name || manufacturerName,
+          website: existingMfg?.website || `https://www.${manufacturerName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+          country: record.country || existingMfg?.country || 'India',
+          category: existingMfg?.category || category,
+          models: existingModels,
+        },
+      );
     }
 
-    // Ensure Model
-    try {
-      await this.repo.createModel({
-        model_id: modelId,
-        manufacturer_id: mfgId,
-        model_name: record.model,
-        category: record.category || 'Passenger Vehicle',
-        body_type: record.body_type || 'SUV',
-        official_model_url: record.official_model_url || `https://www.${record.manufacturer.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
-      });
-    } catch {
-      // Model might already exist
-    }
+    await this.repo.createModel({
+      model_id: modelId,
+      manufacturer_id: mfgId,
+      model_name: modelName,
+      category,
+      body_type: bodyType,
+      official_model_url: record.official_model_url
+        || existingModel?.official_model_url
+        || `https://www.${manufacturerName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+    });
 
-    // Create Variant with Specs
+    // Upsert variant + specs using stable IDs so periodic syncs refresh details instead of duplicating.
     return this.repo.createVariantWithSpec({
       variant_id: variantId,
       model_id: modelId,
-      variant_name: record.variant,
-      fuel_type: record.fuel_type || 'Petrol',
-      transmission: record.transmission || 'Manual',
-      drive_type: record.drive_type || 'FWD',
-      seating_capacity: record.seating_capacity || 5,
-      engine_cc: record.engine_cc || 'N/A',
-      battery_capacity_kwh: record.battery_capacity_kwh || 'N/A',
-      status: 'Current',
+      variant_name: variantName,
+      fuel_type: fuelType,
+      transmission,
+      drive_type: driveType,
+      seating_capacity: seating,
+      engine_cc: record.engine_cc || (fuelType === 'Electric' ? 'N/A' : 'N/A'),
+      battery_capacity_kwh: record.battery_capacity_kwh || (fuelType === 'Electric' ? 'N/A' : 'N/A'),
+      status: record.status || 'Current',
       source: record.source || 'Adwitix Research API Persistence',
       source_confidence: record.source_confidence || 'OEM_OFFICIAL',
       specifications: {
         power_ps: record.power_ps || 'N/A',
         torque_nm: record.torque_nm || 'N/A',
-        typical_scrap_weight_kg: record.typical_scrap_weight_kg || 1000,
-        known_salvage_demand: 'High',
+        ground_clearance_mm: record.ground_clearance_mm || salvage.ground_clearance_mm,
+        payload_capacity_kg: record.payload_capacity_kg || salvage.payload_capacity_kg,
+        typical_scrap_weight_kg: scrapWeight,
+        major_assemblies: record.major_assemblies || salvage.major_assemblies,
+        high_value_parts: record.high_value_parts || salvage.high_value_parts,
+        known_salvage_demand: record.known_salvage_demand || salvage.known_salvage_demand,
       },
     });
   }

@@ -35,6 +35,8 @@ import {
   scrapeCarWaleNewCars,
   ingestCarWaleVariant,
 } from '../controllers/indianAutomotiveHub.controller';
+import { autoDiscoverOem, autoDiscoverModelVariants } from '../controllers/vehicle.controller';
+import { runDailyScan, runIndiaCatalogSync } from '../controllers/research.controller';
 
 const router = Router();
 
@@ -46,6 +48,15 @@ router.post('/indian-automotive-hub/ingest', ingestIndianCarVariant);
 router.get('/carwale/scrape', scrapeCarWaleNewCars);
 router.post('/carwale/scrape', scrapeCarWaleNewCars);
 router.post('/carwale/ingest', ingestCarWaleVariant);
+
+// Dynamic OEM / model discovery aliases used by PublicValuationQuery
+router.post('/oem/auto-discover', autoDiscoverOem);
+router.post('/model/auto-discover-variants', autoDiscoverModelVariants);
+
+// India full catalog sync + daily scan aliases under /api/v1
+router.post('/scheduler/daily-scan', runDailyScan);
+router.post('/scheduler/india-catalog-sync', runIndiaCatalogSync);
+router.get('/scheduler/india-catalog-sync', runIndiaCatalogSync);
 
 
 // Canonical Vehicle Identity API Engine

@@ -93,8 +93,8 @@ export class CarWaleScraperService {
         const prompt = directFetchSuccess
           ? `You are an expert HTML Data Parser. Parse the following HTML content from CarWale India (${queryOrUrl}) and extract structured new car models, ex-showroom prices, fuel types, body types, and variants.
 
-HTML Content (First 20,000 chars):
-${rawHtml.slice(0, 20000)}`
+HTML Content (First 40,000 chars):
+${rawHtml.slice(0, 40000)}`
           : `You are an automated CarWale Web Scraper and Automotive Intelligence Specialist for ALL Indian New Cars (site: www.carwale.com).
 Your task is to scrape, retrieve, and synthesize real, accurate, and comprehensive new car data available on CarWale India (URL: ${queryOrUrl}) in TOTALITY across ALL active OEMs operating in India (including Maruti Suzuki, Tata Motors, Mahindra & Mahindra, Hyundai, Kia, Toyota, Honda, MG Motor, Volkswagen, Skoda, BMW, Mercedes-Benz, Audi, BYD, Citroen, Renault, Nissan, Jeep, Volvo, Force Motors, Isuzu, Ather Energy, Ola Electric, Royal Enfield, TVS Moto, Hero MotoCorp, Bajaj Auto, Commercial Vehicle OEMs, etc.).
 
@@ -118,95 +118,13 @@ Extract detailed model information including:
             systemInstruction:
               'You are a high-accuracy CarWale web scraper API. Extract and output structured JSON data representing vehicle listings on CarWale.com with exact Indian rupee pricing and canonical vehicle specs.',
             responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                source_url: { type: Type.STRING },
-                models: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      oem: { type: Type.STRING },
-                      model_name: { type: Type.STRING },
-                      price_range: { type: Type.STRING },
-                      body_type: { type: Type.STRING },
-                      fuel_types: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
-                      },
-                      launch_year_status: { type: Type.STRING },
-                      carwale_url: { type: Type.STRING },
-                      rating: { type: Type.STRING },
-                      variants: {
-                        type: Type.ARRAY,
-                        items: {
-                          type: Type.OBJECT,
-                          properties: {
-                            variant_name: { type: Type.STRING },
-                            price_ex_showroom: { type: Type.STRING },
-                            fuel_type: { type: Type.STRING },
-                            transmission: { type: Type.STRING },
-                            engine_cc: { type: Type.STRING },
-                            power_ps: { type: Type.STRING },
-                            torque_nm: { type: Type.STRING },
-                            mileage_kpl: { type: Type.STRING },
-                            seating_capacity: { type: Type.NUMBER },
-                          },
-                          required: [
-                            'variant_name',
-                            'price_ex_showroom',
-                            'fuel_type',
-                            'transmission',
-                          ],
-                        },
-                      },
-                    },
-                    required: [
-                      'oem',
-                      'model_name',
-                      'price_range',
-                      'body_type',
-                      'fuel_types',
-                      'carwale_url',
-                      'variants',
-                    ],
-                  },
-                },
-              },
-              required: ['source_url', 'models'],
-            },
+            responseSchema: this.buildModelsSchema(),
           },
         });
 
         const json = JSON.parse(response.text || '{}');
-        if (json.models && Array.isArray(json.models)) {
-          const formattedModels: CarWaleScrapedModel[] = json.models.map((m: any) => ({
-            oem: m.oem || 'Indian OEM',
-            model_name: m.model_name || 'New Model',
-            price_range: m.price_range || '₹ 8.00 - 15.00 Lakh',
-            body_type: m.body_type || 'SUV',
-            fuel_types: Array.isArray(m.fuel_types) ? m.fuel_types : ['Petrol'],
-            launch_year_status: m.launch_year_status || '2026 Model',
-            carwale_url: m.carwale_url || 'https://www.carwale.com/new-cars/',
-            rating: m.rating || '4.5/5',
-            scraped_at: new Date().toISOString(),
-            source_confidence: directFetchSuccess ? 'CARWALE_DIRECT' : 'CARWALE_AI_SEARCH_EXTRACTED',
-            variants: Array.isArray(m.variants)
-              ? m.variants.map((v: any) => ({
-                  variant_name: v.variant_name,
-                  price_ex_showroom: v.price_ex_showroom,
-                  fuel_type: v.fuel_type || 'Petrol',
-                  transmission: v.transmission || 'Manual',
-                  engine_cc: v.engine_cc || '1199 cc',
-                  power_ps: v.power_ps || '120 PS',
-                  torque_nm: v.torque_nm || '170 Nm',
-                  mileage_kpl: v.mileage_kpl || '18.5 kmpl',
-                  seating_capacity: v.seating_capacity || 5,
-                }))
-              : [],
-          }));
-
+        if (json.models && Array.isArray(json.models) && json.models.length > 0) {
+          const formattedModels = this.formatModels(json.models, directFetchSuccess);
           return {
             source_url: queryOrUrl.startsWith('http') ? queryOrUrl : 'https://www.carwale.com/new-cars/',
             total_models: formattedModels.length,
@@ -243,6 +161,166 @@ Extract detailed model information including:
   }
 
   /**
+   * Full India OEM catalog scrape: all currently sold models + trim variants for one manufacturer.
+   */
+  async scrapeOemCatalog(oemName: string, categoryHint?: string): Promise<{
+    source_url: string;
+    total_models: number;
+    models: CarWaleScrapedModel[];
+    notice?: string;
+    is_fallback?: boolean;
+    data_source?: string;
+  }> {
+    const oem = oemName.trim();
+    const slug = oem.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const sourceUrl = `https://www.carwale.com/${slug}-cars/`;
+    console.log(`[CarWale OEM Catalog] Syncing full India lineup for OEM: ${oem}`);
+
+    if (this.ai) {
+      try {
+        const prompt = `List ALL currently available / on-sale vehicle MODELS and their TRIM VARIANTS for OEM "${oem}" in the INDIA market only (exclude discontinued unless still listed as current).
+Category focus: ${categoryHint || 'Passenger Vehicle / Commercial Vehicle / Two-Wheeler as applicable for this OEM'}.
+Use CarWale India / OEM India official catalogs as primary sources.
+For EACH model include as many real trim variants as practical (base/mid/top, MT/AT, Petrol/Diesel/CNG/Hybrid/EV).
+Return JSON with models[].oem, model_name, price_range, body_type, fuel_types[], launch_year_status, carwale_url, rating, variants[] with variant_name, price_ex_showroom, fuel_type, transmission, engine_cc, power_ps, torque_nm, mileage_kpl, seating_capacity.
+OEM name on every model must be exactly "${oem}".`;
+
+        const response = await this.ai.models.generateContent({
+          model: 'gemini-3.6-flash',
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are ADWITIX India Vehicle Catalog Sync. Prefer complete India-market coverage for one OEM. Output only structured JSON.',
+            responseMimeType: 'application/json',
+            responseSchema: this.buildModelsSchema(),
+          },
+        });
+
+        const json = JSON.parse(response.text || '{}');
+        if (json.models && Array.isArray(json.models) && json.models.length > 0) {
+          const formattedModels = this.formatModels(
+            json.models.map((m: any) => ({ ...m, oem: m.oem || oem })),
+            false,
+          );
+          return {
+            source_url: sourceUrl,
+            total_models: formattedModels.length,
+            models: formattedModels,
+            notice: `Live India OEM catalog extracted for ${oem} (${formattedModels.length} models).`,
+            data_source: 'gemini_carwale_oem',
+          };
+        }
+      } catch (err: any) {
+        console.warn(`[CarWale OEM Catalog] Gemini warning for ${oem}:`, err?.message || err);
+      }
+    }
+
+    const fallback = FALLBACK_CARWALE_MODELS
+      .filter(m => m.oem.toLowerCase().includes(oem.toLowerCase()) || oem.toLowerCase().includes(m.oem.toLowerCase()))
+      .map(m => ({ ...m, source_confidence: 'FALLBACK_DATA' as const }));
+
+    return {
+      source_url: sourceUrl,
+      total_models: fallback.length,
+      models: fallback,
+      is_fallback: true,
+      data_source: 'fallback',
+      notice: fallback.length
+        ? `Offline fallback catalog used for ${oem}.`
+        : `No live/fallback CarWale models for ${oem}; caller should use seed/synthesizer.`,
+    };
+  }
+
+  private buildModelsSchema() {
+    return {
+      type: Type.OBJECT,
+      properties: {
+        source_url: { type: Type.STRING },
+        models: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              oem: { type: Type.STRING },
+              model_name: { type: Type.STRING },
+              price_range: { type: Type.STRING },
+              body_type: { type: Type.STRING },
+              fuel_types: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              launch_year_status: { type: Type.STRING },
+              carwale_url: { type: Type.STRING },
+              rating: { type: Type.STRING },
+              variants: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    variant_name: { type: Type.STRING },
+                    price_ex_showroom: { type: Type.STRING },
+                    fuel_type: { type: Type.STRING },
+                    transmission: { type: Type.STRING },
+                    engine_cc: { type: Type.STRING },
+                    power_ps: { type: Type.STRING },
+                    torque_nm: { type: Type.STRING },
+                    mileage_kpl: { type: Type.STRING },
+                    seating_capacity: { type: Type.NUMBER },
+                  },
+                  required: [
+                    'variant_name',
+                    'price_ex_showroom',
+                    'fuel_type',
+                    'transmission',
+                  ],
+                },
+              },
+            },
+            required: [
+              'oem',
+              'model_name',
+              'price_range',
+              'body_type',
+              'fuel_types',
+              'carwale_url',
+              'variants',
+            ],
+          },
+        },
+      },
+      required: ['source_url', 'models'],
+    };
+  }
+
+  private formatModels(models: any[], directFetchSuccess: boolean): CarWaleScrapedModel[] {
+    return models.map((m: any) => ({
+      oem: m.oem || 'Indian OEM',
+      model_name: m.model_name || 'New Model',
+      price_range: m.price_range || '₹ 8.00 - 15.00 Lakh',
+      body_type: m.body_type || 'SUV',
+      fuel_types: Array.isArray(m.fuel_types) ? m.fuel_types : ['Petrol'],
+      launch_year_status: m.launch_year_status || '2026 Model',
+      carwale_url: m.carwale_url || 'https://www.carwale.com/new-cars/',
+      rating: m.rating || '4.5/5',
+      scraped_at: new Date().toISOString(),
+      source_confidence: directFetchSuccess ? 'CARWALE_DIRECT' : 'CARWALE_AI_SEARCH_EXTRACTED',
+      variants: Array.isArray(m.variants)
+        ? m.variants.map((v: any) => ({
+            variant_name: v.variant_name,
+            price_ex_showroom: v.price_ex_showroom,
+            fuel_type: v.fuel_type || 'Petrol',
+            transmission: v.transmission || 'Manual',
+            engine_cc: v.engine_cc || '1199 cc',
+            power_ps: v.power_ps || '120 PS',
+            torque_nm: v.torque_nm || '170 Nm',
+            mileage_kpl: v.mileage_kpl || '18.5 kmpl',
+            seating_capacity: v.seating_capacity || 5,
+          }))
+        : [],
+    }));
+  }
+
+  /**
    * Helper to convert a scraped CarWale variant into a flat canonical vehicle record
    */
   convertToFlatRecord(model: CarWaleScrapedModel, variant: CarWaleVariant): FlatVehicleRecord {
@@ -250,11 +328,53 @@ Extract detailed model information including:
       variant.fuel_type?.toLowerCase().includes('ev') ||
       variant.fuel_type?.toLowerCase().includes('electric');
     const isCng = variant.fuel_type?.toLowerCase().includes('cng');
+    const isTwoWheeler =
+      model.body_type?.toLowerCase().includes('scooter') ||
+      model.body_type?.toLowerCase().includes('motorcycle') ||
+      model.body_type?.toLowerCase().includes('bike');
 
-    const rawCategory = model.body_type?.toLowerCase().includes('cargo') ? 'Commercial Vehicle' : 'Passenger Vehicle';
-    const rawFuel = isEv ? 'Electric' : isCng ? 'CNG' : variant.fuel_type?.toLowerCase().includes('diesel') ? 'Diesel' : 'Petrol';
-    const rawBody = model.body_type?.toLowerCase().includes('hatch') ? 'Hatchback' : model.body_type?.toLowerCase().includes('sedan') ? 'Sedan' : 'SUV';
-    const rawTrans = variant.transmission?.toLowerCase().includes('auto') ? 'Automatic' : 'Manual';
+    const rawCategory = isTwoWheeler
+      ? 'Two-Wheeler'
+      : model.body_type?.toLowerCase().includes('cargo') || model.body_type?.toLowerCase().includes('truck') || model.body_type?.toLowerCase().includes('bus')
+        ? 'Commercial Vehicle'
+        : 'Passenger Vehicle';
+
+    const fuelLower = (variant.fuel_type || '').toLowerCase();
+    const rawFuel = isEv
+      ? 'Electric'
+      : isCng
+        ? 'CNG'
+        : fuelLower.includes('hybrid')
+          ? 'Hybrid'
+          : fuelLower.includes('diesel')
+            ? 'Diesel'
+            : 'Petrol';
+
+    const bodyLower = (model.body_type || '').toLowerCase();
+    const rawBody = isTwoWheeler
+      ? (bodyLower.includes('scooter') ? (isEv ? 'Electric Scooter' : 'Scooter') : 'Motorcycle')
+      : bodyLower.includes('hatch')
+        ? 'Hatchback'
+        : bodyLower.includes('sedan')
+          ? 'Sedan'
+          : bodyLower.includes('mpv') || bodyLower.includes('muv')
+            ? 'MPV'
+            : bodyLower.includes('pickup')
+              ? 'Pickup'
+              : 'SUV';
+
+    const transLower = (variant.transmission || '').toLowerCase();
+    const rawTrans = transLower.includes('dca')
+      ? 'DCA'
+      : transLower.includes('dct')
+        ? 'DCT'
+        : transLower.includes('amt')
+          ? 'AMT'
+          : transLower.includes('cvt')
+            ? 'CVT (Automatic)'
+            : transLower.includes('auto')
+              ? 'Automatic'
+              : 'Manual';
 
     return {
       Variant_ID: `CW_${model.oem.slice(0, 3).toUpperCase()}_${model.model_name.replace(/\s+/g, '_').toUpperCase()}_${variant.variant_name.slice(-6).toUpperCase()}`,
@@ -265,18 +385,18 @@ Extract detailed model information including:
       Body_Type: rawBody as any,
       Fuel_Type: rawFuel as any,
       Transmission: rawTrans as any,
-      Drive_Type: 'FWD',
-      Seating: variant.seating_capacity || 5,
+      Drive_Type: isTwoWheeler ? '2WD (Rear Chain)' : 'FWD',
+      Seating: variant.seating_capacity || (isTwoWheeler ? 2 : 5),
       Engine_CC: variant.engine_cc || (isEv ? 'N/A' : '1199cc'),
-      Battery_Capacity_kWh: isEv ? '45 kWh' : 'N/A',
+      Battery_Capacity_kWh: isEv ? (variant.engine_cc?.toLowerCase().includes('kwh') ? variant.engine_cc : '45 kWh') : 'N/A',
       Power_PS: variant.power_ps || '120 PS',
       Torque_Nm: variant.torque_nm || '170 Nm',
-      Ground_Clearance_mm: '190',
+      Ground_Clearance_mm: isTwoWheeler ? '165' : rawBody === 'SUV' ? '205' : '185',
       Status: 'Current',
-      Typical_Scrap_Weight_kg: isEv ? 1450 : isCng ? 1220 : 1150,
+      Typical_Scrap_Weight_kg: isTwoWheeler ? (isEv ? 125 : 145) : isEv ? 1450 : isCng ? 1220 : 1150,
       Official_Model_URL: model.carwale_url || 'https://www.carwale.com/new-cars/',
       Source: `CarWale India (${model.carwale_url || 'https://www.carwale.com/new-cars/'})`,
-      Source_Confidence: 'OEM_OFFICIAL',
+      Source_Confidence: model.source_confidence || 'CARWALE_AI_SEARCH_EXTRACTED',
     };
   }
 }

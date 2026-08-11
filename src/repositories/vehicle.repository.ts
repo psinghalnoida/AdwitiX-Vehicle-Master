@@ -37,11 +37,30 @@ export class VehicleRepository {
       }
 
       console.log(`Seeding database with initial OEMs, Models, and Variants (current DB OEMs: ${mfgCount}, Models: ${modelCount}, Variants: ${variantCount})...`);
+      await this.upsertSeedCatalog();
+      console.log('Database seeding complete.');
+    } catch (err) {
+      console.warn('Vehicle database seeding skipped (DB unreachable):', (err as Error).message);
+      throw err;
+    }
+  }
 
+  /** Force-refresh seeded India baseline rows so required MDM/salvage fields stay current. */
+  async refreshSeedCatalog() {
+    await this.upsertSeedCatalog();
+  }
+
+  private async upsertSeedCatalog() {
       for (const mfg of INITIAL_MANUFACTURERS) {
         await prisma.vehicleManufacturer.upsert({
           where: { manufacturer_id: mfg.Manufacturer_ID },
-          update: {},
+          update: {
+            manufacturer_name: mfg.Manufacturer_Name,
+            website: mfg.Website,
+            country: mfg.Country,
+            category: mfg.Category,
+            oem_status: mfg.OEM_Status || 'Active Operational',
+          },
           create: {
             manufacturer_id: mfg.Manufacturer_ID,
             manufacturer_name: mfg.Manufacturer_Name,
@@ -56,7 +75,15 @@ export class VehicleRepository {
       for (const model of INITIAL_MODELS) {
         await prisma.vehicleModel.upsert({
           where: { model_id: model.Model_ID },
-          update: {},
+          update: {
+            manufacturer_id: model.Manufacturer_ID,
+            model_name: model.Model_Name,
+            category: model.Category,
+            body_type: model.Body_Type,
+            launch_date: model.Launch_Date,
+            discontinued_date: model.Discontinued_Date || 'N/A',
+            official_model_url: model.Official_Model_URL,
+          },
           create: {
             model_id: model.Model_ID,
             manufacturer_id: model.Manufacturer_ID,
@@ -73,7 +100,19 @@ export class VehicleRepository {
       for (const v of INITIAL_VARIANTS) {
         await prisma.vehicleVariant.upsert({
           where: { variant_id: v.Variant_ID },
-          update: {},
+          update: {
+            model_id: v.Model_ID,
+            variant_name: v.Variant_Name,
+            fuel_type: v.Fuel,
+            transmission: v.Transmission,
+            drive_type: v.Drive || 'FWD',
+            seating_capacity: v.Seats || 5,
+            engine_cc: v.Engine || null,
+            battery_capacity_kwh: v.Battery || null,
+            status: v.Status || 'Current',
+            source: v.Source || 'seed',
+            source_confidence: 'SEED_DEMO_DATA',
+          },
           create: {
             variant_id: v.Variant_ID,
             model_id: v.Model_ID,
@@ -98,7 +137,16 @@ export class VehicleRepository {
 
         await prisma.vehicleSpecification.upsert({
           where: { variant_id: spec.Variant_ID },
-          update: {},
+          update: {
+            power_ps: spec.Power_PS ? String(spec.Power_PS) : null,
+            torque_nm: spec.Torque_Nm ? String(spec.Torque_Nm) : null,
+            ground_clearance_mm: spec.Ground_Clearance_mm ? String(spec.Ground_Clearance_mm) : null,
+            payload_capacity_kg: spec.Payload_Capacity_kg ? String(spec.Payload_Capacity_kg) : null,
+            typical_scrap_weight_kg: scrapWeight,
+            major_assemblies: Array.isArray(spec.Major_Assemblies) ? spec.Major_Assemblies.join(', ') : spec.Major_Assemblies || null,
+            high_value_parts: Array.isArray(spec.High_Value_Parts) ? spec.High_Value_Parts.join(', ') : spec.High_Value_Parts || null,
+            known_salvage_demand: spec.Known_Salvage_Demand || 'Medium',
+          },
           create: {
             variant_id: spec.Variant_ID,
             power_ps: spec.Power_PS ? String(spec.Power_PS) : null,
@@ -112,11 +160,41 @@ export class VehicleRepository {
           },
         });
       }
+  }
 
-      console.log('Database seeding complete.');
-    } catch (err) {
-      console.warn('Vehicle database seeding skipped (DB unreachable):', (err as Error).message);
-      throw err;
+  async findManufacturerByName(name: string) {
+    try {
+      await this.ensureSeeded();
+      const all = await prisma.vehicleManufacturer.findMany({
+        include: { models: true },
+      });
+      const needle = name.toLowerCase().trim();
+      return all.find(m => {
+        const hay = m.manufacturer_name.toLowerCase();
+        return hay === needle || hay.includes(needle) || needle.includes(hay);
+      }) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async findVariantByNaturalKey(params: {
+    model_id: string;
+    variant_name: string;
+    fuel_type: string;
+    transmission: string;
+  }) {
+    try {
+      return await prisma.vehicleVariant.findFirst({
+        where: {
+          model_id: params.model_id,
+          variant_name: params.variant_name,
+          fuel_type: params.fuel_type,
+          transmission: params.transmission,
+        },
+      });
+    } catch {
+      return null;
     }
   }
 
@@ -447,8 +525,12 @@ export class VehicleRepository {
   }) {
     try {
       const CONFIDENCE_RANK: Record<string, number> = {
-        'OEM_OFFICIAL': 3,
-        'THIRD_PARTY_SCRAPER': 2,
+        'OEM_OFFICIAL': 5,
+        'CARWALE_DIRECT': 4,
+        'CARWALE_AI_SEARCH_EXTRACTED': 3,
+        'THIRD_PARTY_SCRAPER': 3,
+        'SEED_DEMO_DATA': 2,
+        'FALLBACK_DATA': 1,
         'UNVERIFIED_SOURCE': 1,
       };
 
