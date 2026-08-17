@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "vehicle_records": {
+      "title": "Vehicle Records",
+      "description": "Master vehicle records, fallback datasets, and scraped automotive models persisted in Firebase Firestore",
+      "type": "object",
+      "properties": {
+        "Canonical_Vehicle_ID": { "type": "string" },
+        "Variant_ID": { "type": "string" },
+        "Manufacturer": { "type": "string" },
+        "Model": { "type": "string" },
+        "Variant": { "type": "string" },
+        "Category": { "type": "string" },
+        "Body_Type": { "type": "string" },
+        "Fuel_Type": { "type": "string" },
+        "Transmission": { "type": "string" },
+        "Drive_Type": { "type": "string" },
+        "Seating": { "type": "number" },
+        "Engine_CC": { "type": "string" },
+        "Battery_Capacity_kWh": { "type": "string" },
+        "Power_PS": { "type": "string" },
+        "Torque_Nm": { "type": "string" },
+        "Official_Model_URL": { "type": "string" },
+        "Typical_Scrap_Weight_kg": { "type": "number" },
+        "Major_Assemblies": { "type": "string" },
+        "High_Value_Parts": { "type": "string" },
+        "Known_Salvage_Demand": { "type": "string" },
+        "Status": { "type": "string" },
+        "Source": { "type": "string" },
+        "Source_Confidence": { "type": "string" },
+        "Is_Fallback": { "type": "boolean" },
+        "Data_Source": { "type": "string" },
+        "Data_Source_Label": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/vehicle_records/{recordId}": {
+      "schema": { "$ref": "#/entities/vehicle_records" },
+      "description": "Master vehicle records synced and persisted in Firebase Firestore."
+    }
+  }
+}

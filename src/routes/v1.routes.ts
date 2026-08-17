@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getV1Health,
   deleteAllRecords,
   getV1Manufacturers,
   getV1Models,
@@ -18,7 +19,12 @@ import {
   getDiagnostics,
   deleteSingleRecord,
   updateSingleRecord,
+  postV1Reconcile,
+  getHourlySyncStatus,
+  postTriggerHourlySync,
+  postUniversalMassSweep,
 } from '../controllers/v1.controller';
+
 import { getLedgerEntries, recordLedgerEntry, clearLedgerEntries } from '../controllers/ledger.controller';
 
 import {
@@ -35,8 +41,6 @@ import {
   scrapeCarWaleNewCars,
   ingestCarWaleVariant,
 } from '../controllers/indianAutomotiveHub.controller';
-import { autoDiscoverOem, autoDiscoverModelVariants } from '../controllers/vehicle.controller';
-import { runDailyScan, runIndiaCatalogSync } from '../controllers/research.controller';
 
 const router = Router();
 
@@ -49,17 +53,9 @@ router.get('/carwale/scrape', scrapeCarWaleNewCars);
 router.post('/carwale/scrape', scrapeCarWaleNewCars);
 router.post('/carwale/ingest', ingestCarWaleVariant);
 
-// Dynamic OEM / model discovery aliases used by PublicValuationQuery
-router.post('/oem/auto-discover', autoDiscoverOem);
-router.post('/model/auto-discover-variants', autoDiscoverModelVariants);
-router.post('/discovery/oem', autoDiscoverOem);
-router.post('/discovery/variants', autoDiscoverModelVariants);
 
-// India full catalog sync + daily scan aliases under /api/v1
-router.post('/scheduler/daily-scan', runDailyScan);
-router.post('/scheduler/india-catalog-sync', runIndiaCatalogSync);
-router.get('/scheduler/india-catalog-sync', runIndiaCatalogSync);
-
+// Health Heartbeat Endpoint
+router.get('/health', getV1Health);
 
 // Canonical Vehicle Identity API Engine
 router.get('/canonical-identity', getCanonicalIdentities);
@@ -80,7 +76,10 @@ router.get('/models', getV1Models);
 router.get('/variants', getV1Variants);
 router.get('/specifications', getV1Specifications);
 router.post('/records', postV1Records);
+router.post('/records/reconcile', postV1Reconcile);
+router.post('/reconcile', postV1Reconcile);
 router.post('/import/bulk', postV1BulkImport);
+
 
 // Ledger API Endpoints
 router.get('/ledger', getLedgerEntries);
@@ -97,5 +96,10 @@ router.post('/export/valuation-history', postValuationHistory);
 router.post('/concoction/calculate', calculateConcoction);
 router.get('/schema/ddl', getSchemaDdl);
 router.get('/diagnostics', getDiagnostics);
+
+// Automated Hourly Dual-Engine & 48-Hour Trial Telemetry Routes
+router.get('/sync/hourly-status', getHourlySyncStatus);
+router.post('/sync/run-hourly', postTriggerHourlySync);
+router.post('/sync/mass-normalize', postUniversalMassSweep);
 
 export default router;

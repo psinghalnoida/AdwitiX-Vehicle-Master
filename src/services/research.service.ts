@@ -62,93 +62,111 @@ Conduct automated research and return:
    - Official_Model_URL: string
    - Typical_Scrap_Weight_kg: number`;
 
-        const response = await this.ai.models.generateContent({
-          model: 'gemini-3.6-flash',
-          contents: userPrompt,
-          config: {
-            systemInstruction,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                executive_summary: { type: Type.STRING },
-                key_highlights: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                regulatory_compliance: {
+        const modelsToTry = ['gemini-3.7-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
+        let response: any = null;
+        let lastErr: any = null;
+
+        for (const modelName of modelsToTry) {
+          try {
+            response = await this.ai.models.generateContent({
+              model: modelName,
+              contents: userPrompt,
+              config: {
+                systemInstruction,
+                responseMimeType: 'application/json',
+                responseSchema: {
                   type: Type.OBJECT,
                   properties: {
-                    emission_standard: { type: Type.STRING },
-                    safety_rating: { type: Type.STRING },
-                    homologation_status: { type: Type.STRING },
-                    obd_ais_compliance: { type: Type.STRING },
-                  },
-                  required: ['emission_standard', 'safety_rating', 'homologation_status', 'obd_ais_compliance'],
-                },
-                competitors: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      oem: { type: Type.STRING },
-                      model: { type: Type.STRING },
-                      key_advantage: { type: Type.STRING },
+                    executive_summary: { type: Type.STRING },
+                    key_highlights: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
                     },
-                    required: ['oem', 'model', 'key_advantage'],
-                  },
-                },
-                master_record: {
-                  type: Type.OBJECT,
-                  properties: {
-                    Category: { type: Type.STRING },
-                    Manufacturer: { type: Type.STRING },
-                    Model: { type: Type.STRING },
-                    Variant: { type: Type.STRING },
-                    Body_Type: { type: Type.STRING },
-                    Fuel_Type: { type: Type.STRING },
-                    Engine_CC: { type: Type.STRING },
-                    Battery_Capacity_kWh: { type: Type.STRING },
-                    Transmission: { type: Type.STRING },
-                    Drive_Type: { type: Type.STRING },
-                    Seating_Capacity: { type: Type.NUMBER },
-                    Power_PS: { type: Type.STRING },
-                    Torque_Nm: { type: Type.STRING },
-                    Official_Model_URL: { type: Type.STRING },
-                    Source: { type: Type.STRING },
-                    Source_Confidence: { type: Type.STRING },
-                    Typical_Scrap_Weight_kg: { type: Type.NUMBER },
+                    regulatory_compliance: {
+                      type: Type.OBJECT,
+                      properties: {
+                        emission_standard: { type: Type.STRING },
+                        safety_rating: { type: Type.STRING },
+                        homologation_status: { type: Type.STRING },
+                        obd_ais_compliance: { type: Type.STRING },
+                      },
+                      required: ['emission_standard', 'safety_rating', 'homologation_status', 'obd_ais_compliance'],
+                    },
+                    competitors: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          oem: { type: Type.STRING },
+                          model: { type: Type.STRING },
+                          key_advantage: { type: Type.STRING },
+                        },
+                        required: ['oem', 'model', 'key_advantage'],
+                      },
+                    },
+                    master_record: {
+                      type: Type.OBJECT,
+                      properties: {
+                        Category: { type: Type.STRING },
+                        Manufacturer: { type: Type.STRING },
+                        Model: { type: Type.STRING },
+                        Variant: { type: Type.STRING },
+                        Body_Type: { type: Type.STRING },
+                        Fuel_Type: { type: Type.STRING },
+                        Engine_CC: { type: Type.STRING },
+                        Battery_Capacity_kWh: { type: Type.STRING },
+                        Transmission: { type: Type.STRING },
+                        Drive_Type: { type: Type.STRING },
+                        Seating_Capacity: { type: Type.NUMBER },
+                        Power_PS: { type: Type.STRING },
+                        Torque_Nm: { type: Type.STRING },
+                        Official_Model_URL: { type: Type.STRING },
+                        Source: { type: Type.STRING },
+                        Source_Confidence: { type: Type.STRING },
+                        Typical_Scrap_Weight_kg: { type: Type.NUMBER },
+                      },
+                      required: [
+                        'Category',
+                        'Manufacturer',
+                        'Model',
+                        'Variant',
+                        'Body_Type',
+                        'Fuel_Type',
+                        'Engine_CC',
+                        'Battery_Capacity_kWh',
+                        'Transmission',
+                        'Drive_Type',
+                        'Seating_Capacity',
+                        'Power_PS',
+                        'Torque_Nm',
+                        'Official_Model_URL',
+                        'Source_Confidence',
+                        'Typical_Scrap_Weight_kg',
+                      ],
+                    },
                   },
                   required: [
-                    'Category',
-                    'Manufacturer',
-                    'Model',
-                    'Variant',
-                    'Body_Type',
-                    'Fuel_Type',
-                    'Engine_CC',
-                    'Battery_Capacity_kWh',
-                    'Transmission',
-                    'Drive_Type',
-                    'Seating_Capacity',
-                    'Power_PS',
-                    'Torque_Nm',
-                    'Official_Model_URL',
-                    'Source_Confidence',
-                    'Typical_Scrap_Weight_kg',
+                    'executive_summary',
+                    'key_highlights',
+                    'regulatory_compliance',
+                    'competitors',
+                    'master_record',
                   ],
                 },
               },
-              required: [
-                'executive_summary',
-                'key_highlights',
-                'regulatory_compliance',
-                'competitors',
-                'master_record',
-              ],
-            },
-          },
-        });
+            });
+            if (response && response.text) {
+              break;
+            }
+          } catch (modelErr: any) {
+            lastErr = modelErr;
+            await new Promise((r) => setTimeout(r, 400));
+          }
+        }
+
+        if (!response || !response.text) {
+          throw lastErr || new Error('All AI models unavailable');
+        }
 
         const responseText = response.text;
         if (responseText) {

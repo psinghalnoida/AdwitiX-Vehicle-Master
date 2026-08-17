@@ -2,12 +2,44 @@ import { Request, Response, NextFunction } from 'express';
 import { VehicleService } from '../services/vehicle.service';
 import { RiverService } from '../services/river.service';
 import { LedgerService } from '../services/ledger.service';
+import { GeminiIngestionService } from '../services/geminiIngestion.service';
 import { createSystemAlert } from '../services/systemAlert.service';
 import prisma from '../lib/prisma';
 
 const vehicleService = new VehicleService();
 const riverService = new RiverService();
 const ledgerService = new LedgerService();
+const geminiIngestionService = new GeminiIngestionService();
+
+export async function getV1Health(req: Request, res: Response) {
+  const startTime = Date.now();
+  let dbConnected = false;
+  let dbError: string | null = null;
+
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    dbConnected = true;
+  } catch (err: any) {
+    dbConnected = false;
+    dbError = err?.message || 'Database connection unreachable';
+  }
+
+  const latencyMs = Date.now() - startTime;
+  const dbUrl = process.env.DATABASE_URL || '';
+  const maskedUrl = dbUrl ? dbUrl.replace(/:([^:@]+)@/, ':****@') : 'Not Configured';
+
+  res.json({
+    status: dbConnected ? 'ok' : 'degraded',
+    success: true,
+    is_live: dbConnected,
+    source: dbConnected ? 'LIVE_DATABASE' : 'STATIC_FALLBACK',
+    latency_ms: latencyMs,
+    masked_connection_url: maskedUrl,
+    has_gemini_key: Boolean(process.env.GEMINI_API_KEY),
+    timestamp: new Date().toISOString(),
+    error: dbError
+  });
+}
 
 export async function deleteAllRecords(req: Request, res: Response, next: NextFunction) {
   const startTime = Date.now();
@@ -660,33 +692,13 @@ function recordConnectionAttempt(log: Omit<ConnectionAttemptLog, 'id'>) {
   }
 }
 
-function getDatabaseTargetDetails() {
-  const rawUrl = process.env.DATABASE_URL || '';
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'mysql:') {
-      throw new Error('Unsupported protocol');
-    }
-
-    return {
-      host: parsed.hostname || 'unknown-host',
-      port: Number(parsed.port || '3306'),
-      dbName: parsed.pathname.replace(/^\//, '') || 'unknown-db',
-      maskedUrl: rawUrl.replace(/:([^:@]+)@/, ':***@'),
-    };
-  } catch {
-    return {
-      host: 'unknown-host',
-      port: 3306,
-      dbName: 'unknown-db',
-      maskedUrl: 'DATABASE_URL not configured or invalid mysql:// URL',
-    };
-  }
-}
-
 export async function getDiagnostics(req: Request, res: Response, next: NextFunction) {
   const startTime = Date.now();
-  const { host: targetHost, port: targetPort, dbName: targetDb, maskedUrl } = getDatabaseTargetDetails();
+  const targetHost = '62.72.28.32';
+  const targetPort = 3306;
+  const targetDb = 'u619498811_live_survey';
+  const dbUrl = process.env.DATABASE_URL || `mysql://u619498811_live_survey:*1VQ%7CzqP@${targetHost}:${targetPort}/${targetDb}`;
+  const maskedUrl = dbUrl.replace(/:([^:@]+)@/, ':***@');
   const target = `${targetHost}:${targetPort}`;
 
   try {
@@ -738,12 +750,9 @@ export async function getDiagnostics(req: Request, res: Response, next: NextFunc
     const rawErrMsg = (err as Error).message || '';
     
     // Clean, readable error message without raw ORM/Prisma invocation traces
-    const hasConfiguredDbUrl = targetHost !== 'unknown-host';
-    const cleanErrorMsg = !hasConfiguredDbUrl
-      ? 'DATABASE_URL is missing or invalid. Set a valid mysql:// connection string in environment configuration.'
-      : (rawErrMsg.includes('Can\'t reach database server') || rawErrMsg.includes('invocation')
-          ? `Connection timeout: Remote MySQL host (${targetHost}:${targetPort}) is not accepting inbound TCP traffic from the server environment.`
-          : rawErrMsg);
+    const cleanErrorMsg = rawErrMsg.includes('Can\'t reach database server') || rawErrMsg.includes('invocation')
+      ? `Connection timeout: Remote MySQL host (${targetHost}:${targetPort}) is not accepting inbound TCP traffic from the server environment.`
+      : rawErrMsg;
 
     recordConnectionAttempt({
       timestamp: new Date().toISOString(),
@@ -781,10 +790,78 @@ export async function getDiagnostics(req: Request, res: Response, next: NextFunc
         valuation_recipes: 4,
         valuation_history: history.length,
       },
-      verification: hasConfiguredDbUrl
-        ? `Remote MySQL host ${targetHost}:${targetPort} unreachable directly from Cloud Run sandbox. Serving robust auto-fallback.`
-        : 'DATABASE_URL is not configured. Serving robust auto-fallback.',
+      verification: `Remote MySQL host ${targetHost}:${targetPort} unreachable directly from Cloud Run sandbox. Serving robust auto-fallback.`,
       connection_logs: connectionAttemptLogs.slice(0, 5),
     });
   }
 }
+
+export async function postV1Reconcile(req: Request, res: Response, next: NextFunction) {
+  const startTime = Date.now();
+  try {
+    const payload = req.body.records || req.body.data || req.body;
+    if (!payload || (Array.isArray(payload) && payload.length === 0)) {
+      return res.status(400).json({ success: false, message: 'Missing scraped vehicle records array in body.' });
+    }
+
+    const result = await vehicleService.reconcileAndMergeScrapedData(payload);
+
+    await ledgerService.recordEntry({
+      event_type: 'GEMINI_SYNC',
+      source: 'Scraper Reconciler Service API',
+      action_title: `Reconciled Scraped Data (${result.total_processed} items)`,
+      details: `Reconciliation summary: Appended ${result.appended_count} new variants, Updated ${result.updated_count} fields, Retained ${result.skipped_count} higher-confidence records.`,
+      updates_made: `Appended: ${result.appended_count}, Field Updates: ${result.updated_count}, Retained/Skipped: ${result.skipped_count}`,
+      duration_ms: Date.now() - startTime,
+    });
+
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getHourlySyncStatus(req: Request, res: Response, next: NextFunction) {
+  try {
+    const analytics = geminiIngestionService.getTrialAnalytics();
+    res.json({
+      success: true,
+      analytics,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postTriggerHourlySync(req: Request, res: Response, next: NextFunction) {
+  try {
+    const forcedSegmentIndex = typeof req.body.segmentIndex === 'number' ? req.body.segmentIndex : undefined;
+    const log = await geminiIngestionService.runHourlyDualEngineSync(forcedSegmentIndex);
+    const analytics = geminiIngestionService.getTrialAnalytics();
+
+    res.json({
+      success: true,
+      log,
+      analytics,
+      message: `Hourly Dual-Engine cycle executed successfully for segment: ${log.segmentName}.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postUniversalMassSweep(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = await geminiIngestionService.runUniversalDeterministicSweep();
+    res.json({
+      success: true,
+      result,
+      message: `Universal Deterministic Mass Sweep completed across ${result.scannedCount} database records (0 AI Tokens consumed).`,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+

@@ -36,6 +36,8 @@ export interface VehicleModel {
   Body_Type: BodyType;
   Official_Model_URL: string;
   Generation?: string;
+  Price_Range?: string;
+  Ex_Showroom_Price_INR?: number | string;
 }
 
 export interface CanonicalVehicleIdentity {
@@ -100,6 +102,8 @@ export interface Variant {
   Status: LaunchStatus;
   Source: string;
   Source_Confidence?: SourceConfidence;
+  Ex_Showroom_Price_INR?: number | string;
+  Price_Ex_Showroom?: string;
 }
 
 export interface Specification {
@@ -122,6 +126,7 @@ export interface Specification {
   Major_Assemblies?: string;
   High_Value_Parts?: string;
   Known_Salvage_Demand?: string;
+  Ex_Showroom_Price_INR?: number | string;
 }
 
 export interface VehicleImage {
@@ -174,6 +179,7 @@ export interface FlatVehicleRecord {
   Major_Assemblies?: string;
   High_Value_Parts?: string;
   Known_Salvage_Demand?: string;
+  Ex_Showroom_Price_INR?: number | string;
 }
 
 export interface DailyScheduleConfig {
@@ -188,7 +194,7 @@ export interface DailyScheduleConfig {
   obsoleteModelsFrozen: number;
 }
 
-export type ActiveTab = 'canonical_registry' | 'assembly_master' | 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine';
+export type ActiveTab = 'canonical_registry' | 'assembly_master' | 'master_tables' | 'relational_schema' | 'comparator' | 'river_concoction' | 'public_query' | 'deliverables' | 'analytics' | 'research_engine' | 'hourly_sync';
 
 export type LedgerEventType = 'DATA_FETCH' | 'CREATION' | 'UPDATE' | 'DELETION' | 'GEMINI_SYNC';
 
@@ -254,4 +260,52 @@ export interface SystemAlertRecord {
   source: string;
   message: string;
 }
+
+export interface ScrapedVehicleInput {
+  manufacturer: string;
+  model: string;
+  variant: string;
+  category?: VehicleCategory | string;
+  body_type?: BodyType | string;
+  fuel_type?: FuelType | string;
+  transmission?: TransmissionType | string;
+  drive_type?: DriveType | string;
+  seating_capacity?: number;
+  engine_cc?: string;
+  battery_capacity_kwh?: string;
+  power_ps?: string;
+  torque_nm?: string;
+  ground_clearance_mm?: string;
+  payload_capacity_kg?: string;
+  typical_scrap_weight_kg?: number;
+  official_model_url?: string;
+  source?: string;
+  source_confidence?: SourceConfidence | string;
+  major_assemblies?: string;
+  high_value_parts?: string;
+  known_salvage_demand?: string;
+}
+
+export interface ReconciliationItemResult {
+  oem_name: string;
+  model_name: string;
+  variant_name: string;
+  action: 'APPENDED_NEW_VARIANT' | 'FIELD_UPDATED' | 'SKIPPED_RETAINED_HIGHER_CONFIDENCE' | 'SKIPPED_NO_CHANGE';
+  variant_id?: string;
+  incoming_confidence: string;
+  existing_confidence?: string;
+  updated_fields?: string[];
+  reason?: string;
+}
+
+export interface ReconciliationResult {
+  success: boolean;
+  total_processed: number;
+  appended_count: number;
+  updated_count: number;
+  skipped_count: number;
+  details: ReconciliationItemResult[];
+  timestamp: string;
+}
+
 

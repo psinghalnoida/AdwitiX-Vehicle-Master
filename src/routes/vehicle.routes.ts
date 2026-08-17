@@ -10,7 +10,8 @@ import {
   getVariantAssembly,
   getVehicleKnowledgeStatus,
   autoDiscoverOem,
-  autoDiscoverModelVariants
+  autoDiscoverModelVariants,
+  reconcileScrapedVehicles
 } from '../controllers/vehicle.controller';
 
 const router = Router();
@@ -19,10 +20,10 @@ router.get('/flat', getVehicles);
 router.get('/manufacturers', getManufacturers);
 router.get('/models', getModels);
 router.post('/create', createVehicle);
+router.post('/reconcile', reconcileScrapedVehicles);
 router.post('/oem/auto-discover', autoDiscoverOem);
+
 router.post('/model/auto-discover-variants', autoDiscoverModelVariants);
-router.post('/discovery/oem', autoDiscoverOem);
-router.post('/discovery/variants', autoDiscoverModelVariants);
 
 // Canonical Identity endpoints
 router.get('/canonical', getCanonicalIdentities);

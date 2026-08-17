@@ -40,12 +40,13 @@ import {
   SystemAlertRecord
 } from '../types';
 import { DataLedgerViewer } from './DataLedgerViewer';
-import {
-  INITIAL_COMMODITY_FEEDS,
-  INITIAL_MATERIAL_ARCHETYPES,
-  INITIAL_VALUATION_HISTORY,
-  INITIAL_SYSTEM_ALERTS
-} from '../data/riverData';
+
+const DEFAULT_ARCHETYPE_RECIPES: MaterialArchetypeRecipe[] = [
+  { archetype_id: 'ARCH_HATCH', archetype_name: 'Hatchback / Small Car', body_types_covered: ['Hatchback', 'Scooter', 'Sedan'], steel_pct: 65, aluminum_pct: 12, copper_pct: 3, battery_li_ion_pct: 0, plastics_rubber_pct: 12, glass_other_pct: 8, assemblies_salvage_factor: 0.35, last_updated_by: 'Engine Hydro Sync', is_locked: true },
+  { archetype_id: 'ARCH_SUV', archetype_name: 'SUV / MUV / Heavy PV', body_types_covered: ['SUV', 'MUV', 'Coupe'], steel_pct: 68, aluminum_pct: 14, copper_pct: 4, battery_li_ion_pct: 0, plastics_rubber_pct: 8, glass_other_pct: 6, assemblies_salvage_factor: 0.40, last_updated_by: 'Engine Hydro Sync', is_locked: true },
+  { archetype_id: 'ARCH_EV', archetype_name: 'Electric Vehicle (EV)', body_types_covered: ['EV', 'Electric'], steel_pct: 45, aluminum_pct: 22, copper_pct: 8, battery_li_ion_pct: 15, plastics_rubber_pct: 6, glass_other_pct: 4, assemblies_salvage_factor: 0.50, last_updated_by: 'Engine Hydro Sync', is_locked: true },
+  { archetype_id: 'ARCH_CV', archetype_name: 'Commercial Cargo Truck', body_types_covered: ['Pickup Truck', 'Truck', 'Bus'], steel_pct: 75, aluminum_pct: 8, copper_pct: 2, battery_li_ion_pct: 0, plastics_rubber_pct: 10, glass_other_pct: 5, assemblies_salvage_factor: 0.30, last_updated_by: 'Engine Hydro Sync', is_locked: true }
+];
 
 interface RiverConcoctionEngineProps {
   records: FlatVehicleRecord[];
@@ -99,8 +100,6 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
 
       if (feedList.length > 0) {
         setCommodityFeeds(feedList);
-      } else {
-        setCommodityFeeds(INITIAL_COMMODITY_FEEDS);
       }
       if (histList.length > 0) {
         setValuationHistory(histList);
@@ -122,7 +121,7 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
   }, [autoUpdateActive]);
 
   // Module C state: Valuation Recipe Archetypes
-  const [archetypeRecipes, setArchetypeRecipes] = useState<MaterialArchetypeRecipe[]>(INITIAL_MATERIAL_ARCHETYPES);
+  const [archetypeRecipes, setArchetypeRecipes] = useState<MaterialArchetypeRecipe[]>(DEFAULT_ARCHETYPE_RECIPES);
   const [editingArchetypeId, setEditingArchetypeId] = useState<string | null>(null);
   const [tempRecipeForm, setTempRecipeForm] = useState<Partial<MaterialArchetypeRecipe>>({});
 
@@ -304,10 +303,40 @@ export const RiverConcoctionEngine: React.FC<RiverConcoctionEngineProps> = ({
     return archetypeRecipes.find(r => r.archetype_id === 'RECIPE_HATCH') || archetypeRecipes[0];
   }, [currentRecord, archetypeRecipes]);
 
-  // Helper rates lookup from River
-  const msScrapRate = commodityFeeds.find(f => f.item_name.includes('MS Scrap'))?.rate_inr || 38.5;
-  const alCastRate = commodityFeeds.find(f => f.item_name.includes('Aluminum Alloy'))?.rate_inr || 192.5;
-  const copperRate = commodityFeeds.find(f => f.item_name.includes('Copper Bright'))?.rate_inr || 765.0;
+  // Helper rates lookup from River with per-kg normalization & defensive bounds
+  const msScrapRate = (() => {
+    const f = commodityFeeds.find(feed => {
+      const txt = `${feed.item_name || ''} ${feed.category || ''}`.toLowerCase();
+      return txt.includes('ms scrap') || txt.includes('steel') || txt.includes('hms') || txt.includes('ferrous');
+    });
+    if (!f || typeof f.rate_inr !== 'number') return 38.5;
+    let r = f.rate_inr;
+    if (r > 2000 || String(f.unit || '').toLowerCase().includes('ton') || String(f.unit || '').toLowerCase().includes('mt')) r = r / 1000;
+    return Math.max(25, Math.min(65, r));
+  })();
+
+  const alCastRate = (() => {
+    const f = commodityFeeds.find(feed => {
+      const txt = `${feed.item_name || ''} ${feed.category || ''}`.toLowerCase();
+      return txt.includes('aluminum') || txt.includes('aluminium') || txt.includes('tense');
+    });
+    if (!f || typeof f.rate_inr !== 'number') return 165.0;
+    let r = f.rate_inr;
+    if (r > 2000 || String(f.unit || '').toLowerCase().includes('ton') || String(f.unit || '').toLowerCase().includes('mt')) r = r / 1000;
+    return Math.max(110, Math.min(260, r));
+  })();
+
+  const copperRate = (() => {
+    const f = commodityFeeds.find(feed => {
+      const txt = `${feed.item_name || ''} ${feed.category || ''}`.toLowerCase();
+      return txt.includes('copper') || txt.includes('berry') || txt.includes('wire');
+    });
+    if (!f || typeof f.rate_inr !== 'number') return 725.0;
+    let r = f.rate_inr;
+    if (r > 2000 || String(f.unit || '').toLowerCase().includes('ton') || String(f.unit || '').toLowerCase().includes('mt')) r = r / 1000;
+    return Math.max(450, Math.min(950, r));
+  })();
+
   const pgmRhodiumRate = commodityFeeds.find(f => f.item_name.includes('Rhodium'))?.rate_inr || 14350.0;
   const ecuRate = commodityFeeds.find(f => f.item_name.includes('ECU / BMS'))?.rate_inr || 14500.0;
   const catYield = commodityFeeds.find(f => f.item_name.includes('Catalytic Converter'))?.rate_inr || 12800.0;

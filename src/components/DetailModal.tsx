@@ -1,6 +1,7 @@
 import React from 'react';
 import { FlatVehicleRecord, Specification, VehicleImage } from '../types';
-import { X, ExternalLink, ShieldCheck, Car, Zap, Fuel, Layers, CheckCircle2, Sparkles, Building2 } from 'lucide-react';
+import { formatPriceLakhsOrCrores } from '../utils/priceNormalizer';
+import { X, ExternalLink, ShieldCheck, Car, Zap, Fuel, Layers, CheckCircle2, Sparkles, Building2, Tag } from 'lucide-react';
 
 interface DetailModalProps {
   record: FlatVehicleRecord | null;
@@ -31,6 +32,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
               <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">{record.Manufacturer}</span>
               <span className="text-slate-600">•</span>
               <span className="bg-slate-800 text-slate-300 text-[11px] px-2 py-0.5 rounded font-medium">{record.Body_Type}</span>
+              <span className="text-slate-600">•</span>
+              <span className="bg-amber-950 text-amber-300 border border-amber-800/60 font-mono text-[11px] font-extrabold px-2 py-0.5 rounded">
+                Ex-Showroom: {formatPriceLakhsOrCrores(record.Ex_Showroom_Price_INR)}
+              </span>
             </div>
             <h2 className="text-2xl font-black text-white mt-0.5">{record.Model} <span className="text-blue-300 font-bold">{record.Variant}</span></h2>
             <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">

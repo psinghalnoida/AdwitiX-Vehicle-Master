@@ -8,33 +8,168 @@ import {
   Download, 
   CheckCircle2, 
   ShieldCheck, 
-  Waves, 
   Car, 
-  Zap, 
-  Fuel, 
   Sparkles, 
-  FileText, 
-  RefreshCw,
-  QrCode,
-  Building2,
-  Calendar,
-  AlertCircle,
-  Share2,
-  Copy,
-  Check,
-  Loader2
+  QrCode, 
+  Share2, 
+  Check, 
+  Loader2,
+  Flame,
+  AlertTriangle,
+  History,
+  Droplets,
+  Wrench,
+  ShieldAlert,
+  Coins,
+  Scale
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
+import { toJpeg } from 'html-to-image';
+import html2canvasPro from 'html2canvas-pro';
 import { FlatVehicleRecord, CommodityRiverFeed } from '../types';
-import { INITIAL_COMMODITY_FEEDS, INITIAL_MATERIAL_ARCHETYPES } from '../data/riverData';
+import { normalizeBrandName } from '../utils/brandNormalizer';
+import { parseExShowroomPriceInr, estimateDefaultExShowroomPrice, formatPriceLakhsOrCrores } from '../utils/priceNormalizer';
+
+const DYNAMIC_MATERIAL_ARCHETYPES = [
+  { archetype_code: 'ARCH_HATCH', archetype_name: 'Hatchback / Small Car', steel_pct: 65, aluminum_pct: 12, copper_pct: 3, rubber_plastic_glass_pct: 20, pgm_base_value_inr: 18500, body_types_covered: ['Hatchback', 'Scooter', 'Sedan'] },
+  { archetype_code: 'ARCH_SUV', archetype_name: 'SUV / MUV / Heavy PV', steel_pct: 68, aluminum_pct: 14, copper_pct: 4, rubber_plastic_glass_pct: 14, pgm_base_value_inr: 24500, body_types_covered: ['SUV', 'MUV', 'Coupe', 'Convertible'] },
+  { archetype_code: 'ARCH_EV', archetype_name: 'Electric Vehicle (EV)', steel_pct: 45, aluminum_pct: 22, copper_pct: 8, rubber_plastic_glass_pct: 25, pgm_base_value_inr: 35000, body_types_covered: ['EV', 'Electric'] },
+  { archetype_code: 'ARCH_CV', archetype_name: 'Commercial Cargo Truck', steel_pct: 75, aluminum_pct: 8, copper_pct: 2, rubber_plastic_glass_pct: 15, pgm_base_value_inr: 14000, body_types_covered: ['Pickup Truck', 'Truck', 'Bus', 'Commercial'] }
+];
+
+/**
+ * Normalizes commodity rates to ₹/kg and bounds them defensively within realistic Indian scrap recycling market ranges
+ */
+function getScrapRatePerKg(
+  feeds: CommodityRiverFeed[],
+  filterKeywords: string[],
+  fallbackPerKg: number,
+  minPerKg: number,
+  maxPerKg: number
+): number {
+  const match = feeds.find(f => {
+    const text = `${f.item_name || ''} ${f.category || ''} ${f.feed_id || ''}`.toLowerCase();
+    return filterKeywords.some(kw => text.includes(kw.toLowerCase()));
+  });
+
+  if (!match || typeof match.rate_inr !== 'number' || isNaN(match.rate_inr) || match.rate_inr <= 0) {
+    return fallbackPerKg;
+  }
+
+  let rate = match.rate_inr;
+  const unit = (match.unit || '').toLowerCase();
+
+  // If rate was entered per Metric Tonne / Tonne (e.g. ₹38,500/MT, ₹1,85,000/MT or rate > 2000), convert to per kg
+  if (unit.includes('tonne') || unit.includes('ton') || unit.includes('mt') || rate > 2000) {
+    rate = rate / 1000;
+  }
+
+  // Bound to realistic physical market limits for Indian secondary metal recycling
+  return Math.max(minPerKg, Math.min(maxPerKg, Number(rate.toFixed(2))));
+}
+
+export type SalvageLossReason = 
+  | 'ELV' 
+  | 'BURNT' 
+  | 'MAJOR_FRONTAL' 
+  | 'CTL_PARTIAL' 
+  | 'FLOODED' 
+  | 'THEFT_RECOVERED';
+
+interface LossReasonProfile {
+  code: SalvageLossReason;
+  name: string;
+  badge: string;
+  description: string;
+  icon: React.ReactNode;
+  partsYieldPct: number;
+  scrapYieldPct: number;
+  dismantlingFeeInr: number;
+  colorClass: string;
+}
+
+const LOSS_REASON_PROFILES: LossReasonProfile[] = [
+  {
+    code: 'ELV',
+    name: 'End-of-Life Vehicle (ELV - 15+ Yrs / Normal Wear)',
+    badge: 'Standard Scrappage',
+    description: 'Deregistered aged vehicle. Structural integrity intact. High yield for second-hand mechanic parts & metal scrap.',
+    icon: <History className="w-4 h-4 text-emerald-400" />,
+    partsYieldPct: 75,
+    scrapYieldPct: 100,
+    dismantlingFeeInr: 8000,
+    colorClass: 'border-emerald-500/30 bg-emerald-950/20 text-emerald-300'
+  },
+  {
+    code: 'BURNT',
+    name: 'Total Loss - Burnt / Thermal Damage',
+    badge: 'Thermal Total Loss',
+    description: 'Severe fire damage. All reusable assemblies & electronics destroyed (0%). Yields HMS-2 grade steel scrap & catalyst PGM.',
+    icon: <Flame className="w-4 h-4 text-red-400" />,
+    partsYieldPct: 0,
+    scrapYieldPct: 70,
+    dismantlingFeeInr: 10000,
+    colorClass: 'border-red-500/30 bg-red-950/20 text-red-300'
+  },
+  {
+    code: 'MAJOR_FRONTAL',
+    name: 'Major Accident - Full Frontal Impact',
+    badge: 'Frontal Crash',
+    description: 'Front structural & engine accessories destroyed. Rear doors, quarter panels, boot lid, rear axle & catalyst survive (65%).',
+    icon: <AlertTriangle className="w-4 h-4 text-amber-400" />,
+    partsYieldPct: 35,
+    scrapYieldPct: 90,
+    dismantlingFeeInr: 12000,
+    colorClass: 'border-amber-500/30 bg-amber-950/20 text-amber-300'
+  },
+  {
+    code: 'CTL_PARTIAL',
+    name: 'Constructive Total Loss (CTL - Partial Body Damage)',
+    badge: 'Insurance CTL',
+    description: 'Repair cost exceeds 75% IDV. Core powertrain, side doors, rear body & electronics yield premium secondary part resale (80%+).',
+    icon: <Wrench className="w-4 h-4 text-blue-400" />,
+    partsYieldPct: 65,
+    scrapYieldPct: 85,
+    dismantlingFeeInr: 10000,
+    colorClass: 'border-blue-500/30 bg-blue-950/20 text-blue-300'
+  },
+  {
+    code: 'FLOODED',
+    name: 'Flooded / Water Submerged Vehicle',
+    badge: 'Submerged / Water',
+    description: 'All ECUs, wiring harnesses & upholstery lost (0%). Structural body shell, doors, glass, suspension & wheels 100% intact.',
+    icon: <Droplets className="w-4 h-4 text-cyan-400" />,
+    partsYieldPct: 45,
+    scrapYieldPct: 95,
+    dismantlingFeeInr: 12000,
+    colorClass: 'border-cyan-500/30 bg-cyan-950/20 text-cyan-300'
+  },
+  {
+    code: 'THEFT_RECOVERED',
+    name: 'Theft Recovered (Stripped / Missing / Tampered Parts)',
+    badge: 'Theft / Stripped',
+    description: 'Pristine body shell & drivetrain intact. Fast-moving chop-shop targets (ECU, Catalytic Converter, Alloy wheels) missing.',
+    icon: <ShieldAlert className="w-4 h-4 text-purple-400" />,
+    partsYieldPct: 55,
+    scrapYieldPct: 90,
+    dismantlingFeeInr: 10000,
+    colorClass: 'border-purple-500/30 bg-purple-950/20 text-purple-300'
+  }
+];
 
 interface PublicValuationQueryProps {
   records: FlatVehicleRecord[];
   onRefreshFromDb?: () => void;
+  searchQuery?: string;
+  setSearchQuery?: (q: string) => void;
 }
 
-export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ records, onRefreshFromDb }) => {
+export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ 
+  records, 
+  onRefreshFromDb,
+  searchQuery,
+  setSearchQuery
+}) => {
   const { activeMarket, formatCurrency, convertCurrency } = useMarket();
 
   // Mode: 'database' | 'custom'
@@ -52,14 +187,22 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [customFuel, setCustomFuel] = useState<string>('Petrol');
   const [customBodyType, setCustomBodyType] = useState<string>('Hatchback');
   const [customKerbWeight, setCustomKerbWeight] = useState<number>(1000);
-  const [customRegYear, setCustomRegYear] = useState<number>(2018);
-  const [customLocation, setCustomLocation] = useState<string>('Delhi NCR / Western UP');
+  const [customExShowroomPrice, setCustomExShowroomPrice] = useState<number>(850000);
+  const [exShowroomAdjPct, setExShowroomAdjPct] = useState<number>(0); // Bounded +/-10% regional/state tax variance
+  const [customRegYear, setCustomRegYear] = useState<number>(2017);
+  const [dbRegYear, setDbRegYear] = useState<number>(2017);
 
-  // Condition & Salvage Modifiers
-  const [vehicleCondition, setVehicleCondition] = useState<number>(1.0); // 1.0 = Full, 0.9 = Standard wear, 0.75 = Accident, 0.5 = Stripped
+  // Reset Ex-Showroom adjustment when vehicle selection changes
+  useEffect(() => {
+    setExShowroomAdjPct(0);
+  }, [selectedVariantId, selectedModel, selectedManufacturer]);
+
+  // Condition & Salvage Loss Profile
+  const [salvageReason, setSalvageReason] = useState<SalvageLossReason>('ELV');
   const [catalystStatus, setCatalystStatus] = useState<'intact' | 'damaged' | 'missing'>('intact');
   const [applicantName, setApplicantName] = useState<string>('');
   const [regNumber, setRegNumber] = useState<string>('');
+  const [includeDeregistrationFee, setIncludeDeregistrationFee] = useState<boolean>(true);
 
   // Certificate Modal State
   const [isCertificateOpen, setIsCertificateOpen] = useState<boolean>(false);
@@ -71,138 +214,6 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
   const [isDiscoveringOem, setIsDiscoveringOem] = useState<boolean>(false);
   const [isDiscoveringVariants, setIsDiscoveringVariants] = useState<boolean>(false);
   const [discoveryNotice, setDiscoveryNotice] = useState<string | null>(null);
-
-  /** Try multiple discovery URLs — older deploys only had /api/vehicles/...; static hosts may HTML-404 /api/v1. */
-  const postDiscoveryJson = async (paths: string[], body: Record<string, string>) => {
-    let lastError: Error | null = null;
-
-    for (const path of paths) {
-      let res: Response;
-      try {
-        res = await fetch(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-      } catch (networkErr: any) {
-        lastError = new Error(networkErr?.message || `Network error calling ${path}`);
-        continue;
-      }
-
-      const raw = await res.text();
-      let json: any = null;
-      try {
-        json = raw ? JSON.parse(raw) : null;
-      } catch {
-        lastError = new Error(`Discovery API returned non-JSON response (HTTP ${res.status}).`);
-        // HTML/static 404 or SPA fallback — try the next registered path
-        if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 502) {
-          continue;
-        }
-        throw lastError;
-      }
-
-      if (res.status === 404) {
-        lastError = new Error(json?.error || `Not found at ${path}`);
-        continue;
-      }
-
-      if (!res.ok || json?.success === false) {
-        throw new Error(json?.error || json?.details || `Discovery failed with HTTP ${res.status}`);
-      }
-
-      return json;
-    }
-
-    throw lastError || new Error('Discovery API unavailable on all known endpoints.');
-  };
-
-  const handleAutoDiscoverOem = async (oemName: string) => {
-    if (!oemName?.trim()) {
-      setDiscoveryNotice('Select a manufacturer before running OEM discovery.');
-      return;
-    }
-    setIsDiscoveringOem(true);
-    setDiscoveryNotice(null);
-    try {
-      const json = await postDiscoveryJson(
-        [
-          '/api/v1/oem/auto-discover',
-          '/api/vehicles/oem/auto-discover',
-          '/api/discovery/oem',
-          '/api/v1/discovery/oem',
-          '/api/vehicles/discovery/oem',
-        ],
-        { oem_name: oemName.trim() }
-      );
-
-      const count = Number(json?.discovered_count || 0);
-      const label = json?.oem_name || oemName;
-      setDiscoveryNotice(
-        count > 0
-          ? `⚡ Dynamic OEM Engine: Found & ingested ${count} active model(s) for ${label}!`
-          : `OEM discovery completed for ${label}. ${json?.warning || 'No new models were added.'}`
-      );
-
-      try {
-        if (onRefreshFromDb) {
-          await onRefreshFromDb();
-        }
-      } catch (refreshErr) {
-        console.warn('Post-discovery refresh warning:', refreshErr);
-      }
-    } catch (err: any) {
-      console.error('Auto-discovery error:', err);
-      setDiscoveryNotice(
-        `Error triggering dynamic OEM discovery engine${err?.message ? `: ${err.message}` : '.'}`
-      );
-    } finally {
-      setIsDiscoveringOem(false);
-    }
-  };
-
-  const handleAutoDiscoverModelVariants = async (oemName: string, modelName: string) => {
-    if (!oemName?.trim() || !modelName?.trim()) {
-      setDiscoveryNotice('Select manufacturer and model before fetching live variants.');
-      return;
-    }
-    setIsDiscoveringVariants(true);
-    setDiscoveryNotice(null);
-    try {
-      const json = await postDiscoveryJson(
-        [
-          '/api/v1/model/auto-discover-variants',
-          '/api/vehicles/model/auto-discover-variants',
-          '/api/discovery/variants',
-          '/api/v1/discovery/variants',
-          '/api/vehicles/discovery/variants',
-        ],
-        { oem_name: oemName.trim(), model_name: modelName.trim() }
-      );
-
-      const count = Number(json?.discovered_count || 0);
-      setDiscoveryNotice(
-        count > 0
-          ? `⚡ Dynamic Variant Engine: Discovered & ingested ${count} live trim variants for ${json.model_name || modelName} (${json.oem_name || oemName}) into database!`
-          : `Variant discovery completed for ${modelName}. ${json?.warning || 'No new trims were added.'}`
-      );
-
-      try {
-        if (onRefreshFromDb) {
-          await onRefreshFromDb();
-        }
-      } catch (refreshErr) {
-        console.warn('Post-variant-discovery refresh warning:', refreshErr);
-      }
-    } catch (err: any) {
-      console.error('Variant discovery error:', err);
-      setDiscoveryNotice(
-        `Error triggering dynamic model variant discovery engine${err?.message ? `: ${err.message}` : '.'}`
-      );
-    } finally {
-      setIsDiscoveringVariants(false);
-    }
-  };
 
   const certRefElement = useRef<HTMLDivElement>(null);
 
@@ -231,21 +242,90 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
 
   // Available unique OEMs, Models, and Variants from DB
   const oemList = useMemo(() => {
-    const set = new Set(records.map(r => r.Manufacturer));
-    return Array.from(set).sort();
+    const set = new Set(records.map(r => normalizeBrandName(r.Manufacturer, r.Model)));
+    return Array.from(set).map(b => String(b || '')).filter(b => Boolean(b) && b.toLowerCase() !== 'unknown oem' && b.toLowerCase() !== 'oem').sort();
   }, [records]);
 
   const modelList = useMemo(() => {
-    const filtered = records.filter(r => r.Manufacturer === selectedManufacturer);
+    const filtered = records.filter(r => normalizeBrandName(r.Manufacturer, r.Model) === normalizeBrandName(selectedManufacturer));
     const set = new Set(filtered.map(r => r.Model));
-    return Array.from(set).sort();
+    return Array.from(set).filter(Boolean).sort();
   }, [records, selectedManufacturer]);
 
   const variantList = useMemo(() => {
     return records.filter(
-      r => r.Manufacturer === selectedManufacturer && r.Model === selectedModel
+      r => normalizeBrandName(r.Manufacturer, r.Model) === normalizeBrandName(selectedManufacturer) && r.Model === selectedModel
     );
   }, [records, selectedManufacturer, selectedModel]);
+
+  // Ensure selectedModel stays valid when selectedManufacturer or modelList changes
+  useEffect(() => {
+    if (modelList.length > 0) {
+      if (!selectedModel || !modelList.includes(selectedModel)) {
+        setSelectedModel(modelList[0]);
+      }
+    }
+  }, [modelList, selectedModel]);
+
+  // Ensure selectedVariantId stays valid when variantList changes
+  useEffect(() => {
+    if (variantList.length > 0) {
+      const currentExists = variantList.some(v => (v.Variant_ID || v.Variant) === selectedVariantId);
+      if (!currentExists) {
+        setSelectedVariantId(variantList[0].Variant_ID || variantList[0].Variant);
+      }
+    }
+  }, [variantList, selectedVariantId]);
+
+  // Helper function for accurate token & word-boundary search matching
+  const matchesSearchTerm = (field: string | undefined | null, query: string): boolean => {
+    if (!field || !query) return false;
+    const fLower = field.toLowerCase().trim();
+    const qLower = query.toLowerCase().trim();
+    if (!fLower || !qLower) return false;
+
+    if (fLower === qLower || fLower.startsWith(qLower)) return true;
+    if (qLower.includes(' ') && fLower.includes(qLower)) return true;
+
+    // Check individual word boundaries (avoids 'DualTone' matching 'alto')
+    const words = fLower.split(/[^a-z0-9]+/);
+    for (const w of words) {
+      if (w && w.startsWith(qLower)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Live Search Results Filter
+  const searchResults = useMemo(() => {
+    if (!searchQuery || !searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return records.filter(r => {
+      const mfg = normalizeBrandName(r.Manufacturer, r.Model);
+      if (mfg.toLowerCase() === 'unknown oem') return false;
+
+      return (
+        matchesSearchTerm(mfg, q) ||
+        matchesSearchTerm(r.Model, q) ||
+        matchesSearchTerm(r.Variant, q) ||
+        matchesSearchTerm(r.Fuel_Type, q) ||
+        matchesSearchTerm(r.Body_Type, q) ||
+        matchesSearchTerm(r.Category, q)
+      );
+    });
+  }, [records, searchQuery]);
+
+  // Auto-select top matching vehicle when searchQuery changes
+  useEffect(() => {
+    if (searchQuery && searchResults.length > 0) {
+      const topMatch = searchResults[0];
+      setSelectedManufacturer(normalizeBrandName(topMatch.Manufacturer, topMatch.Model));
+      setSelectedModel(topMatch.Model);
+      setSelectedVariantId(topMatch.Variant_ID || topMatch.Variant);
+      setEntryMode('database');
+    }
+  }, [searchQuery]);
 
   // Selected vehicle record from DB mode
   const selectedDbRecord = useMemo(() => {
@@ -259,6 +339,24 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
       const weight = typeof selectedDbRecord.Typical_Scrap_Weight_kg === 'number' 
         ? selectedDbRecord.Typical_Scrap_Weight_kg 
         : parseInt(String(selectedDbRecord.Typical_Scrap_Weight_kg || '1000')) || 1000;
+
+      const defaultFallbackPrice = estimateDefaultExShowroomPrice(
+        selectedDbRecord.Category,
+        selectedDbRecord.Body_Type,
+        selectedDbRecord.Model,
+        selectedDbRecord.Fuel_Type,
+        selectedDbRecord.Manufacturer
+      );
+
+      const canonicalExShowroom = parseExShowroomPriceInr(
+        selectedDbRecord.Ex_Showroom_Price_INR,
+        defaultFallbackPrice
+      );
+
+      // Enforce -10% to +10% adjustment bound
+      const boundedAdj = Math.max(-10, Math.min(10, exShowroomAdjPct));
+      const adjustedExShowroom = Math.round(canonicalExShowroom * (1 + boundedAdj / 100));
+
       return {
         make: selectedDbRecord.Manufacturer,
         model: selectedDbRecord.Model,
@@ -267,71 +365,134 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
         bodyType: selectedDbRecord.Body_Type,
         weightKg: weight,
         category: selectedDbRecord.Category,
-        regYear: 2022,
-        assemblies: selectedDbRecord.Major_Assemblies || 'Engine, Gearbox, Catalytic Converter',
-        highValueParts: selectedDbRecord.High_Value_Parts || 'Alloy Wheels, Head Unit',
+        regYear: dbRegYear,
+        canonicalExShowroomPriceInr: canonicalExShowroom,
+        exShowroomPriceInr: adjustedExShowroom,
+        exShowroomAdjPct: boundedAdj,
+        assemblies: selectedDbRecord.Major_Assemblies || 'Engine Block, Transmission, Catalytic Converter, Suspension',
+        highValueParts: selectedDbRecord.High_Value_Parts || 'Alloy Wheels, Headlamps, Body Shell, ECU Modules',
         salvageDemand: selectedDbRecord.Known_Salvage_Demand || 'High'
       };
     } else {
       return {
-        make: customMake || 'Generic Custom Vehicle',
-        model: customModel || 'Standard Variant',
+        make: customMake || 'Generic Vehicle',
+        model: customModel || 'Standard Model',
         variant: customVariant || 'Base Trim',
         fuel: customFuel,
         bodyType: customBodyType,
         weightKg: customKerbWeight > 0 ? customKerbWeight : 1000,
         category: customBodyType.includes('Truck') || customBodyType.includes('Cargo') ? 'Commercial Vehicle' : 'Passenger Vehicle',
         regYear: customRegYear,
+        canonicalExShowroomPriceInr: customExShowroomPrice > 0 ? customExShowroomPrice : 850000,
+        exShowroomPriceInr: customExShowroomPrice > 0 ? customExShowroomPrice : 850000,
+        exShowroomAdjPct: 0,
         assemblies: 'Standard Powertrain Assemblies & Mechanical Parts',
-        highValueParts: 'Standard Recovery Components',
+        highValueParts: 'Standard Body Panels & Accessories',
         salvageDemand: 'Standard'
       };
     }
-  }, [entryMode, selectedDbRecord, customMake, customModel, customVariant, customFuel, customBodyType, customKerbWeight, customRegYear]);
+  }, [entryMode, selectedDbRecord, customMake, customModel, customVariant, customFuel, customBodyType, customKerbWeight, customRegYear, dbRegYear, exShowroomAdjPct, customExShowroomPrice]);
 
-  // Concoction Engine Calculation Logic
+  // Selected Loss Reason Profile Metadata
+  const activeLossProfile = useMemo(() => {
+    return LOSS_REASON_PROFILES.find(p => p.code === salvageReason) || LOSS_REASON_PROFILES[0];
+  }, [salvageReason]);
+
+  // 4-Wheel Valuation Engine Computation Logic
   const valuationResult = useMemo(() => {
-    // 1. Determine Archetype Recipe
+    // 1. Wheel 1: Material Recipe Breakdown
     const bType = vehicleDetails.bodyType;
-    let recipe = INITIAL_MATERIAL_ARCHETYPES.find(r => r.body_types_covered.includes(bType as any));
+    let recipe = DYNAMIC_MATERIAL_ARCHETYPES.find(r => r.body_types_covered.includes(bType as any));
     if (!recipe) {
       if (vehicleDetails.fuel === 'Electric') {
-        recipe = INITIAL_MATERIAL_ARCHETYPES.find(r => r.archetype_id === 'RECIPE_EV') || INITIAL_MATERIAL_ARCHETYPES[3];
+        recipe = DYNAMIC_MATERIAL_ARCHETYPES[2];
       } else if (vehicleDetails.category === 'Commercial Vehicle') {
-        recipe = INITIAL_MATERIAL_ARCHETYPES.find(r => r.archetype_id === 'RECIPE_COMMERCIAL') || INITIAL_MATERIAL_ARCHETYPES[4];
+        recipe = DYNAMIC_MATERIAL_ARCHETYPES[3];
       } else {
-        recipe = INITIAL_MATERIAL_ARCHETYPES[0]; // Hatchback default
+        recipe = DYNAMIC_MATERIAL_ARCHETYPES[0];
       }
     }
 
-    // 2. Fetch Live River Rates
-    const ferrousRate = liveRiverFeeds.find(f => f.feed_id === 'RIVER_001' || f.feed_id === 'RIV_FER_01' || f.category === 'Ferrous')?.rate_inr || 38.50;
-    const aluRate = liveRiverFeeds.find(f => f.feed_id === 'RIVER_004' || f.feed_id === 'RIV_NON_01' || f.category === 'Non-Ferrous')?.rate_inr || 192.50;
-    const pgmRate = liveRiverFeeds.find(f => f.feed_id === 'RIVER_008' || f.feed_id === 'RIV_PGM_01' || f.category === 'PGM Index')?.rate_inr || 3450.00;
+    // 2. Wheel 2: Fetch Live Commodity Rates (normalized to ₹/kg)
+    const ferrousRate = getScrapRatePerKg(liveRiverFeeds, ['ferrous', 'steel', 'hms', 'iron', 'melting'], 38.50, 25.0, 65.0);
+    const aluRate = getScrapRatePerKg(liveRiverFeeds, ['aluminum', 'aluminium', 'tense', 'auto cast', 'taint'], 165.00, 110.0, 260.0);
+    const copperRate = getScrapRatePerKg(liveRiverFeeds, ['copper', 'berry', 'birch', 'wire', 'harness', 'heavy copper'], 725.00, 450.0, 950.0);
+    const pgmRate = getScrapRatePerKg(liveRiverFeeds, ['pgm', 'rhodium', 'platinum', 'palladium'], 3450.00, 1000.0, 25000.0);
 
-    // 3. Compute Metal Weights
-    const totalWeight = vehicleDetails.weightKg * vehicleCondition;
-    const steelWeight = totalWeight * (recipe.steel_pct / 100);
-    const aluWeight = totalWeight * (recipe.aluminum_pct / 100);
-    const copperWeight = totalWeight * (recipe.copper_pct / 100);
+    // 3. Material Weight Splits & Non-Metallic Dead Mass Loss
+    // Real vehicles contain 18-22% non-metallic dead mass (plastics, rubber tires, foam, glass, fluids) with zero scrap value
+    const totalWeight = vehicleDetails.weightKg;
+    const metallicYieldFactor = 0.80; // 80% net metallic recoverability
+    const netMetallicWeight = totalWeight * metallicYieldFactor;
 
-    // 4. Financial Valuations
-    const ferrousVal = Math.round(steelWeight * ferrousRate);
-    const nonFerrousVal = Math.round((aluWeight * aluRate) + (copperWeight * (aluRate * 1.8)));
+    const steelWeight = Math.round(netMetallicWeight * (recipe.steel_pct / 100));
+    const aluWeight = Math.round(netMetallicWeight * (recipe.aluminum_pct / 100));
+    const copperWeight = Math.round(netMetallicWeight * (recipe.copper_pct / 100));
 
-    // Catalyst / Assembly Value
+    // 4. Wheel 3: Apply Loss Condition Multipliers
+    const partsYieldFactor = activeLossProfile.partsYieldPct / 100;
+    const scrapYieldFactor = activeLossProfile.scrapYieldPct / 100;
+
+    // 5. Wheel 4: Vehicle Age & Assembly Depreciation Curve
+    const selectedRegYear = vehicleDetails.regYear || 2017;
+    const currentYear = new Date().getFullYear();
+    const vehicleAgeYears = Math.max(0, currentYear - selectedRegYear);
+
+    // Raw Scrap Commodity Melt Value (Refined vs Bulk Un-processed Scrap Discount)
+    // Individual scrappers buy un-dismantled cars at bulk scrap rates (~₹25-30/kg) vs spot refined metal
+    const bulkScrapDiscount = vehicleAgeYears >= 15 ? 0.70 : 0.85; // 30% discount for unprocessed bulk vehicle scrap on 15+ Yrs
+    const ferrousScrapVal = Math.round(steelWeight * ferrousRate * scrapYieldFactor * bulkScrapDiscount);
+    const nonFerrousScrapVal = Math.round(((aluWeight * aluRate) + (copperWeight * copperRate)) * scrapYieldFactor * bulkScrapDiscount);
+
+    // Catalytic Converter / PGM Value Depletion with Age
+    // On 15+ year old cars, catalytic converters are heavily degraded, depleted from exhaust heat, or aftermarket pipes
     let pgmVal = 18500;
     if (vehicleDetails.fuel === 'Electric') {
-      pgmVal = Math.round(35000 * vehicleCondition); // EV Battery residual
+      pgmVal = Math.round(35000 * (salvageReason === 'BURNT' ? 0.1 : 0.85));
     } else {
-      if (catalystStatus === 'intact') pgmVal = 18500;
-      else if (catalystStatus === 'damaged') pgmVal = 9250;
-      else pgmVal = 0; // missing
+      if (catalystStatus === 'intact' && salvageReason !== 'THEFT_RECOVERED' && salvageReason !== 'BURNT') {
+        pgmVal = vehicleAgeYears >= 15 ? 4000 : vehicleAgeYears >= 10 ? 8500 : 18500;
+      } else if (catalystStatus === 'damaged' || salvageReason === 'THEFT_RECOVERED') {
+        pgmVal = 3000; // Partial or cut off
+      } else if (salvageReason === 'BURNT') {
+        pgmVal = vehicleAgeYears >= 15 ? 3500 : 12000;
+      } else {
+        pgmVal = 0; // missing
+      }
     }
 
-    const totalValuation = ferrousVal + nonFerrousVal + pgmVal;
+    const rawScrapMeltValue = ferrousScrapVal + nonFerrousScrapVal + pgmVal;
 
-    // Generate Certificate Ref ID
+    // Assembly Depreciation Factor Schedule
+    let ageDepreciationFactor = 0.05;
+    if (vehicleAgeYears <= 1) {
+      ageDepreciationFactor = 0.85; // 15% age depreciation
+    } else if (vehicleAgeYears <= 3) {
+      ageDepreciationFactor = 0.70; // 30% age depreciation
+    } else if (vehicleAgeYears <= 6) {
+      ageDepreciationFactor = 0.50; // 50% age depreciation
+    } else if (vehicleAgeYears <= 10) {
+      ageDepreciationFactor = 0.30; // 70% age depreciation
+    } else if (vehicleAgeYears <= 14) {
+      ageDepreciationFactor = 0.15; // 85% age depreciation
+    } else {
+      ageDepreciationFactor = 0.03; // 97% age depreciation for 15+ Yrs ELV (Parts legally mandated for scrap)
+    }
+
+    // Reusable Assemblies & Spare Parts Value (Anchored to Ex-Showroom New Price & Depreciated by Age)
+    const baseVehicleExShowroomBenchmark = vehicleDetails.exShowroomPriceInr || 850000;
+    const basePartResalePool = Math.round(baseVehicleExShowroomBenchmark * 0.18); // 18% of new ex-showroom value is max recoverable parts pool
+    const unagedPartsValue = Math.round(basePartResalePool * partsYieldFactor);
+    const reusablePartsValue = Math.round(unagedPartsValue * ageDepreciationFactor);
+
+    // Deductions: Dismantling, Towing & RTO De-registration Fee (Optional)
+    const deductionsInr = includeDeregistrationFee ? activeLossProfile.dismantlingFeeInr : 0;
+
+    // Net Fair Acquisition / Salvage Value
+    const grossSalvageValue = rawScrapMeltValue + reusablePartsValue;
+    const netSalvageValue = Math.max(8000, grossSalvageValue - deductionsInr);
+
+    // Certificate Ref ID
     const certRef = `ADW-CERT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
 
     return {
@@ -340,13 +501,25 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
       aluRate,
       pgmRate,
       totalWeight,
-      steelWeight: Math.round(steelWeight),
-      aluWeight: Math.round(aluWeight),
-      copperWeight: Math.round(copperWeight),
-      ferrousVal,
-      nonFerrousVal,
+      steelWeight,
+      aluWeight,
+      copperWeight,
+      ferrousScrapVal,
+      nonFerrousScrapVal,
       pgmVal,
-      totalValuation,
+      rawScrapMeltValue,
+      exShowroomPriceInr: baseVehicleExShowroomBenchmark,
+      basePartResalePool,
+      unagedPartsValue,
+      reusablePartsValue,
+      vehicleAgeYears,
+      selectedRegYear,
+      ageDepreciationFactor,
+      ageRetentionPct: Math.round(ageDepreciationFactor * 100),
+      ageDepreciationPct: Math.round((1 - ageDepreciationFactor) * 100),
+      deductionsInr,
+      grossSalvageValue,
+      netSalvageValue,
       certRef,
       timestamp: new Date().toLocaleString('en-IN', {
         day: '2-digit',
@@ -357,11 +530,10 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
         hour12: true
       }) + ' IST'
     };
-  }, [vehicleDetails, vehicleCondition, catalystStatus, liveRiverFeeds]);
+  }, [vehicleDetails, activeLossProfile, catalystStatus, salvageReason, liveRiverFeeds, includeDeregistrationFee]);
 
   const handleOpenCertificateModal = () => {
     setIsCertificateOpen(true);
-    // Sync certificate live to backend valuation history
     try {
       fetch('/api/v1/export/valuation-history', {
         method: 'POST',
@@ -372,11 +544,11 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
           variant_name: `${vehicleDetails.make} ${vehicleDetails.model} ${vehicleDetails.variant}`,
           oem_name: vehicleDetails.make,
           kerb_weight_kg: valuationResult.totalWeight,
-          ferrous_value_inr: valuationResult.ferrousVal,
-          non_ferrous_value_inr: valuationResult.nonFerrousVal,
+          ferrous_value_inr: valuationResult.ferrousScrapVal,
+          non_ferrous_value_inr: valuationResult.nonFerrousScrapVal,
           pgm_assemblies_value_inr: valuationResult.pgmVal,
-          total_recovery_value_trv_inr: valuationResult.totalValuation,
-          verification_flag: 'Clean Water (100% Verified Live API Certificate)'
+          total_recovery_value_trv_inr: valuationResult.netSalvageValue,
+          verification_flag: `3-Wheel Validated (${activeLossProfile.badge})`
         })
       }).catch(e => console.error('Failed to register valuation history live:', e));
     } catch (err) {
@@ -399,26 +571,75 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     setIsGeneratingPdf(true);
     try {
       const element = certRefElement.current;
-      const html2canvasFunc = typeof html2canvas === 'function' ? html2canvas : (html2canvas as any).default || html2canvas;
-      const canvas = await html2canvasFunc(element, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff'
-      });
-      const imgData = canvas.toDataURL('image/jpeg', 0.98);
-      const JsPdfConstructor = typeof jsPDF === 'function' ? jsPDF : (jsPDF as any).jsPDF || (jsPDF as any).default;
-      const pdf = new JsPdfConstructor({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
-      const imgWidth = 210; // A4 width mm
-      const pageHeight = 297; // A4 height mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      
-      pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight));
-      pdf.save(`ADWITIX_Valuation_Certificate_${valuationResult.certRef}.pdf`);
+      let imgData: string | null = null;
+      const imgWidth = 210;
+      let imgHeight = 297;
+
+      // Strategy 1: html-to-image (Uses native SVG foreignObject, fully supports Tailwind v4 OKLCH colors)
+      try {
+        const dataUrl = await toJpeg(element, {
+          quality: 0.95,
+          pixelRatio: 2,
+          backgroundColor: '#ffffff',
+          cacheBust: true,
+        });
+        if (dataUrl && dataUrl.startsWith('data:image')) {
+          imgData = dataUrl;
+          const rect = element.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            imgHeight = (rect.height * imgWidth) / rect.width;
+          }
+        }
+      } catch (htmlToImageErr) {
+        console.warn('[PDF Export] html-to-image primary strategy warning:', htmlToImageErr);
+      }
+
+      // Strategy 2: html2canvas-pro (Drop-in parser with native OKLCH & CSS Color Level 4 support)
+      if (!imgData) {
+        try {
+          const proFunc = typeof html2canvasPro === 'function' 
+            ? html2canvasPro 
+            : (html2canvasPro as any).default || html2canvasPro;
+          const canvas = await proFunc(element, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff',
+          });
+          imgData = canvas.toDataURL('image/jpeg', 0.95);
+          if (canvas.width > 0 && canvas.height > 0) {
+            imgHeight = (canvas.height * imgWidth) / canvas.width;
+          }
+        } catch (proErr) {
+          console.warn('[PDF Export] html2canvas-pro fallback warning:', proErr);
+        }
+      }
+
+      if (imgData) {
+        let pdfInstance: any = null;
+        try {
+          const jsPdfExport = jsPDF as any;
+          const ctor = typeof jsPdfExport === 'function' 
+            ? jsPdfExport 
+            : (jsPdfExport?.jsPDF || jsPdfExport?.default || jsPdfExport);
+
+          if (typeof ctor === 'function') {
+            pdfInstance = new ctor('p', 'mm', 'a4');
+          }
+        } catch (pdfCtorErr) {
+          console.warn('[PDF Export] jsPDF constructor initialization fallback:', pdfCtorErr);
+        }
+
+        if (pdfInstance) {
+          const pageHeight = 297;
+          pdfInstance.addImage(imgData, 'JPEG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight));
+          pdfInstance.save(`ADWITIX_Valuation_Certificate_${valuationResult?.certRef || 'CERT'}.pdf`);
+          return;
+        }
+      }
+
+      // Final fallback if canvas image rendering fails
+      window.print();
     } catch (err) {
       console.error('PDF Generation failed:', err);
       window.print();
@@ -438,15 +659,15 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
         <div className="relative z-10 max-w-4xl space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold">
             <ShieldCheck className="w-4 h-4 text-blue-400" />
-            <span>Public Vehicle Valuation & Salvage Recovery Window</span>
+            <span>4-Wheel Vehicle Salvage & Valuation Engine</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Instant Deterministic Vehicle Recovery & Scrap Valuation
+            4-Wheel Deterministic Valuation & Official Certificate Issuer
           </h2>
 
           <p className="text-slate-300 text-xs sm:text-sm leading-relaxed max-w-3xl">
-            Locked Concoction Engine running without external manipulation. Query any vehicle from our universal intelligence database or manually enter custom parameters to compute real-time scrap, salvage, and metal recovery values backed by daily commodity mandi feeds.
+            Select any vehicle variant, its registration year (depreciating surviving assemblies with age), and its specific salvaging condition (ELV, Burnt, Major Accident, CTL, Flooded, or Theft) to compute exact 4-wheel value across <strong>Reusable Assemblies</strong>, <strong>Material Scrap Melt</strong>, <strong>Age Depreciation</strong>, and <strong>Deductions</strong>.
           </p>
 
           {/* Mode Selector Tabs */}
@@ -478,6 +699,89 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
         </div>
       </div>
 
+      {/* Live Search Results Section */}
+      {searchQuery && searchQuery.trim() !== '' && (
+        <div id="search-results-section" className="bg-slate-900 text-white rounded-2xl p-5 border border-indigo-500/50 shadow-2xl space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center space-x-2">
+              <Search className="w-5 h-5 text-indigo-400" />
+              <h3 className="text-sm font-bold text-white">
+                Search Results for <span className="text-cyan-400 font-mono">"{searchQuery}"</span>
+              </h3>
+              <span className="bg-indigo-900/90 text-indigo-200 text-xs px-2.5 py-0.5 rounded-full border border-indigo-700/60 font-mono font-bold">
+                {searchResults.length} Match{searchResults.length === 1 ? '' : 'es'} Found
+              </span>
+            </div>
+            {setSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-xs text-slate-300 hover:text-white bg-slate-800 px-3 py-1 rounded-lg border border-slate-700 transition font-bold"
+              >
+                ✕ Clear Filter
+              </button>
+            )}
+          </div>
+
+          {searchResults.length === 0 ? (
+            <div className="text-center py-6 text-slate-400 text-xs space-y-1">
+              <p className="font-bold text-slate-300">No matching vehicles found for "{searchQuery}".</p>
+              <p className="text-slate-500">Try searching for "Safari", "Nexon", "Thar", "Creta", "Curvv", "EV", "Diesel", or "Toyota".</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] text-slate-400">
+                Click any matching vehicle below to instantly load its 4-wheel salvaging valuation & specifications:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto pr-1 no-scrollbar">
+                {searchResults.map((rec, idx) => {
+                  const mfgClean = normalizeBrandName(rec.Manufacturer, rec.Model);
+                  const isSelected = selectedManufacturer === mfgClean && 
+                                     selectedModel === rec.Model && 
+                                     selectedVariantId === (rec.Variant_ID || rec.Variant);
+                  return (
+                    <div
+                      key={`${rec.Variant_ID || idx}-${rec.Model}-${idx}`}
+                      onClick={() => {
+                        setSelectedManufacturer(mfgClean);
+                        setSelectedModel(rec.Model);
+                        setSelectedVariantId(rec.Variant_ID || rec.Variant);
+                        setEntryMode('database');
+                      }}
+                      className={`p-3 rounded-xl border text-xs cursor-pointer transition-all ${
+                        isSelected
+                          ? 'bg-indigo-600/40 border-indigo-400 text-white ring-2 ring-indigo-400 shadow-lg shadow-indigo-500/20'
+                          : 'bg-slate-800/90 border-slate-700/90 text-slate-200 hover:bg-slate-800 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-black text-indigo-300 uppercase tracking-wide text-[10px]">
+                          {mfgClean}
+                        </span>
+                        <span className="bg-slate-700/90 text-slate-200 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                          {rec.Fuel_Type || 'Petrol'}
+                        </span>
+                      </div>
+                      <p className="font-black text-white text-xs truncate">
+                        {rec.Model} <span className="font-semibold text-slate-300 text-[11px]">- {rec.Variant}</span>
+                      </p>
+                      <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-700/60 text-[10px] text-slate-400">
+                        <span className="font-medium text-slate-400">{rec.Body_Type || 'SUV'}</span>
+                        <span className="text-cyan-300 font-mono font-black">
+                          {rec.Ex_Showroom_Price_INR 
+                            ? `₹${Number(rec.Ex_Showroom_Price_INR).toLocaleString('en-IN')}`
+                            : 'See Specs'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Main Grid: Input Form + Instant Concoction Result */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Form (7 Cols) */}
@@ -486,11 +790,11 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Calculator className="w-5 h-5 text-blue-600" />
-                <span>1. Vehicle Input Parameters</span>
+                <span>Wheel 1: Vehicle Variant & Spec Selection</span>
               </h3>
               <p className="text-xs text-slate-500">
                 {entryMode === 'database' 
-                  ? 'Select exact brand, model, and variant from intelligence master database' 
+                  ? 'Select brand, model, and variant from master database' 
                   : 'Enter custom vehicle parameters for unlisted or legacy models'}
               </p>
             </div>
@@ -510,17 +814,21 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                   <select
                     value={selectedManufacturer}
                     onChange={(e) => {
-                      setSelectedManufacturer(e.target.value);
-                      const newModels = records.filter(r => r.Manufacturer === e.target.value);
+                      const newMfg = e.target.value;
+                      setSelectedManufacturer(newMfg);
+                      const newModels = records.filter(r => normalizeBrandName(r.Manufacturer, r.Model) === normalizeBrandName(newMfg));
                       if (newModels.length > 0) {
                         setSelectedModel(newModels[0].Model);
-                        setSelectedVariantId(newModels[0].Variant_ID || newModels[0].Variant);
+                        const newVariants = records.filter(r => normalizeBrandName(r.Manufacturer, r.Model) === normalizeBrandName(newMfg) && r.Model === newModels[0].Model);
+                        if (newVariants.length > 0) {
+                          setSelectedVariantId(newVariants[0].Variant_ID || newVariants[0].Variant);
+                        }
                       }
                     }}
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold"
                   >
-                    {oemList.map(oem => (
-                      <option key={oem} value={oem}>{oem}</option>
+                    {oemList.map(mfg => (
+                      <option key={mfg} value={mfg}>{mfg}</option>
                     ))}
                   </select>
                 </div>
@@ -533,12 +841,12 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                     value={selectedModel}
                     onChange={(e) => {
                       setSelectedModel(e.target.value);
-                      const newVariants = records.filter(r => r.Manufacturer === selectedManufacturer && r.Model === e.target.value);
+                      const newVariants = records.filter(r => normalizeBrandName(r.Manufacturer, r.Model) === normalizeBrandName(selectedManufacturer) && r.Model === e.target.value);
                       if (newVariants.length > 0) {
                         setSelectedVariantId(newVariants[0].Variant_ID || newVariants[0].Variant);
                       }
                     }}
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold"
                   >
                     {modelList.map(mod => (
                       <option key={mod} value={mod}>{mod}</option>
@@ -553,75 +861,94 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                   <select
                     value={selectedVariantId}
                     onChange={(e) => setSelectedVariantId(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold text-blue-700"
                   >
                     {variantList.map(v => (
                       <option key={v.Variant_ID || v.Variant} value={v.Variant_ID || v.Variant}>
-                        {v.Variant} ({v.Fuel_Type})
+                        {v.Variant} ({v.Fuel_Type || 'Petrol'})
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* Dynamic OEM Model & Variant Auto-Discovery Trigger */}
-              <div className="mt-3 pt-3 border-t border-slate-200 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center space-x-2 text-xs text-slate-600">
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                    <span>
-                      Variants in DB for <strong>{selectedModel}</strong>: <strong className="text-blue-700">{variantList.length} trim(s)</strong>
+              {/* Fixed Ex-Showroom Price & Bounded +/-10% Regional Adjustment */}
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/60 pb-2.5">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                      Canonical OEM Cost New Benchmark
+                    </span>
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                      <span className="text-base font-extrabold text-slate-900 font-mono">
+                        ₹{vehicleDetails.exShowroomPriceInr.toLocaleString('en-IN')}
+                      </span>
+                      {vehicleDetails.exShowroomAdjPct !== 0 && (
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          vehicleDetails.exShowroomAdjPct > 0 
+                            ? 'bg-amber-100 text-amber-800 border border-amber-200' 
+                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        }`}>
+                          {vehicleDetails.exShowroomAdjPct > 0 ? `+${vehicleDetails.exShowroomAdjPct}% Tax` : `${vehicleDetails.exShowroomAdjPct}% Discount`}
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-500 font-medium">
+                        (Base OEM: ₹{(vehicleDetails.canonicalExShowroomPriceInr || 850000).toLocaleString('en-IN')})
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-right sm:text-right">
+                    <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 inline-block font-mono">
+                      Max Spare Part Pool (18%): ₹{valuationResult.basePartResalePool.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Controlled +/-10% Regional Adjustment Control */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-700">
+                      Regional State Tax & Dealer Variance (Bounded ±10%)
+                    </span>
+                    <span className="font-bold text-indigo-700 font-mono">
+                      {exShowroomAdjPct > 0 ? `+${exShowroomAdjPct}%` : `${exShowroomAdjPct}%`}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleAutoDiscoverModelVariants(selectedManufacturer, selectedModel)}
-                      disabled={isDiscoveringVariants || !selectedModel}
-                      className="inline-flex items-center space-x-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg px-3 py-1.5 transition disabled:opacity-50 shadow-sm"
-                    >
-                      {isDiscoveringVariants ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                          <span>Fetching Live Trims for {selectedModel}...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Zap className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>⚡ Fetch All Live Variants for {selectedModel}</span>
-                        </>
-                      )}
-                    </button>
+                  {/* Preset Pills */}
+                  <div className="flex flex-wrap gap-1.5 items-center">
+                    {[-10, -5, 0, 5, 10].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setExShowroomAdjPct(pct)}
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all ${
+                          exShowroomAdjPct === pct
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {pct === 0 ? '0% Nominal' : `${pct > 0 ? '+' : ''}${pct}%`}
+                      </button>
+                    ))}
 
-                    <button
-                      type="button"
-                      onClick={() => handleAutoDiscoverOem(selectedManufacturer)}
-                      disabled={isDiscoveringOem}
-                      className="inline-flex items-center space-x-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-3 py-1.5 transition disabled:opacity-50"
-                    >
-                      {isDiscoveringOem ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                          <span>Auto-Discovering Models for {selectedManufacturer}...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Zap className="w-3.5 h-3.5 text-blue-600" />
-                          <span>⚡ Discover Models for {selectedManufacturer}</span>
-                        </>
-                      )}
-                    </button>
+                    <input
+                      type="range"
+                      min="-10"
+                      max="10"
+                      step="1"
+                      value={exShowroomAdjPct}
+                      onChange={(e) => setExShowroomAdjPct(Number(e.target.value))}
+                      className="flex-1 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600 min-w-[100px]"
+                    />
                   </div>
+
+                  <p className="text-[10px] text-slate-500 leading-snug">
+                    Variant Cost New is anchored to OEM canonical specifications. Regional road taxes, RTO state levies, or dealer discounts are strictly restricted to a controlled ±10% margin.
+                  </p>
                 </div>
               </div>
-
-              {discoveryNotice && (
-                <div className="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800 flex items-center space-x-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                  <span>{discoveryNotice}</span>
-                </div>
-              )}
             </div>
           ) : (
             /* Custom Mode Fields */
@@ -633,7 +960,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                     type="text"
                     value={customMake}
                     onChange={(e) => setCustomMake(e.target.value)}
-                    placeholder="e.g. Toyota, Honda, Hyundai"
+                    placeholder="e.g. Toyota, Honda, Mahindra"
                     className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
@@ -643,7 +970,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                     type="text"
                     value={customModel}
                     onChange={(e) => setCustomModel(e.target.value)}
-                    placeholder="e.g. Innova, City, Creta"
+                    placeholder="e.g. Innova, City, Bolero"
                     className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
@@ -701,104 +1028,181 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                  <span>Ex-Showroom Cost New (₹)</span>
+                  <span className="text-[10px] text-blue-700 font-mono font-bold">Part Pool (18%): ₹{valuationResult.basePartResalePool.toLocaleString('en-IN')}</span>
+                </label>
+                <input
+                  type="number"
+                  value={customExShowroomPrice}
+                  onChange={(e) => setCustomExShowroomPrice(Number(e.target.value))}
+                  placeholder="e.g. 850000"
+                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
             </div>
           )}
 
-          {/* Condition & Additional Verification Parameters */}
-          <div className="pt-2 border-t border-slate-100 space-y-4">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>2. Physical Condition & Catalyst Parameters</span>
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Physical Vehicle Condition
-                </label>
-                <select
-                  value={vehicleCondition}
-                  onChange={(e) => setVehicleCondition(Number(e.target.value))}
-                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  <option value={1.0}>100% Intact / Operational Vehicle</option>
-                  <option value={0.9}>Standard Scrappage (Normal Wear & Tear)</option>
-                  <option value={0.75}>Accident Damaged (Parts Partially Missing)</option>
-                  <option value={0.5}>Stripped Shell (Only Metal Body Frame)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Catalytic Converter / EV Battery Assembly
-                </label>
-                <select
-                  value={catalystStatus}
-                  onChange={(e) => setCatalystStatus(e.target.value as any)}
-                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  <option value="intact">Factory Original Present (100% PGM Value)</option>
-                  <option value="damaged">Damaged / Aftermarket (50% Value)</option>
-                  <option value="missing">Removed / Missing (0% PGM Value)</option>
-                </select>
-              </div>
+          {/* Wheel 4: Vehicle Age & Assembly Depreciation Curve */}
+          <div className="pt-4 border-t border-slate-100 space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <History className="w-4 h-4 text-indigo-600" />
+                <span>Wheel 4: Vehicle Age & Assembly Depreciation Curve</span>
+              </h4>
+              <span className="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-bold border border-indigo-200">
+                Age Retention: {valuationResult.ageRetentionPct}%
+              </span>
             </div>
 
-            {/* Applicant & Reg Info for Certificate */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Applicant / Owner Name (For Certificate)
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Registration Year (Vehicle Age in Service)
                 </label>
-                <input
-                  type="text"
-                  value={applicantName}
-                  onChange={(e) => setApplicantName(e.target.value)}
-                  placeholder="e.g. Piyush Singhal / Acme Motors"
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
+                <select
+                  value={entryMode === 'database' ? dbRegYear : customRegYear}
+                  onChange={(e) => {
+                    const yr = Number(e.target.value);
+                    if (entryMode === 'database') setDbRegYear(yr);
+                    else setCustomRegYear(yr);
+                  }}
+                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer"
+                >
+                  {Array.from({ length: 22 }, (_, i) => new Date().getFullYear() - i).map(yr => {
+                    const age = new Date().getFullYear() - yr;
+                    let label = `${yr} (${age} Year${age === 1 ? '' : 's'} Old)`;
+                    if (age >= 15) label += ' • ELV Scrappage Tier';
+                    return <option key={yr} value={yr}>{label}</option>;
+                  })}
+                </select>
+                <p className="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                  Surviving assemblies depreciate rapidly with vehicle age due to wear, mechanical degradation, and model obsolescence.
+                </p>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Registration No. (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={regNumber}
-                  onChange={(e) => setRegNumber(e.target.value.toUpperCase())}
-                  placeholder="e.g. DL 01 AB 1234"
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono uppercase"
-                />
+              <div className="flex flex-col justify-between bg-white p-3 rounded-lg border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-600 font-medium">Assembly Value Retention:</span>
+                  <span className="font-bold text-indigo-700 font-mono text-sm">{valuationResult.ageRetentionPct}%</span>
+                </div>
+
+                <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200 p-0.5">
+                  <div 
+                    className="bg-indigo-600 h-full rounded-full transition-all duration-300"
+                    style={{ width: `${valuationResult.ageRetentionPct}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5 font-mono">
+                  <span>Age Deprec: <strong className="text-rose-600">-{valuationResult.ageDepreciationPct}%</strong></span>
+                  <span>Age: <strong className="text-slate-800">{valuationResult.vehicleAgeYears} yrs ({valuationResult.selectedRegYear})</strong></span>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Active Auto-Fetched Specifications Summary */}
-          <div className="bg-slate-900 text-slate-200 rounded-xl p-4 border border-slate-800 space-y-2 text-xs">
-            <div className="flex items-center justify-between text-slate-400 border-b border-slate-800 pb-2">
-              <span className="font-semibold text-slate-300">Selected Vehicle Specification Digest</span>
-              <span className="text-[10px] bg-slate-800 text-blue-300 px-2 py-0.5 rounded font-mono">
-                {vehicleDetails.category}
+          {/* Wheel 3: Condition & Salvaging Loss Reason */}
+          <div className="pt-4 border-t border-slate-100 space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                <span>Wheel 3: Reason for Salvaging & Vehicle Loss Condition</span>
+              </h4>
+              <span className="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-bold border border-amber-200">
+                6-Scenario Matrix
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-              <div>
-                <span className="text-slate-500 block text-[10px]">Kerb Weight</span>
-                <span className="font-bold text-white font-mono">{vehicleDetails.weightKg} kg</span>
+            {/* Condition Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {LOSS_REASON_PROFILES.map((profile) => {
+                const isSelected = salvageReason === profile.code;
+                return (
+                  <button
+                    key={profile.code}
+                    type="button"
+                    onClick={() => setSalvageReason(profile.code)}
+                    className={`text-left p-3.5 rounded-xl border transition flex flex-col justify-between space-y-2 cursor-pointer ${
+                      isSelected 
+                        ? 'border-blue-600 bg-blue-50/80 ring-2 ring-blue-500/40 shadow-sm' 
+                        : 'border-slate-200 bg-slate-50 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        {profile.icon}
+                        <span className="font-bold text-xs text-slate-900">{profile.badge}</span>
+                      </div>
+                      {isSelected && <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />}
+                    </div>
+
+                    <p className="text-[11px] text-slate-600 leading-snug line-clamp-2">
+                      {profile.description}
+                    </p>
+
+                    <div className="flex items-center justify-between text-[10px] pt-1 border-t border-slate-200/60 font-mono text-slate-500">
+                      <span>Parts: <strong className="text-emerald-700">{profile.partsYieldPct}%</strong></span>
+                      <span>Scrap: <strong className="text-blue-700">{profile.scrapYieldPct}%</strong></span>
+                      <span>Fee: <strong className="text-slate-700">₹{profile.dismantlingFeeInr}</strong></span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Additional Verification Info for Certificate */}
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mt-2 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Applicant / Owner Name (For Certificate)
+                  </label>
+                  <input
+                    type="text"
+                    value={applicantName}
+                    onChange={(e) => setApplicantName(e.target.value)}
+                    placeholder="e.g. Piyush Singhal / Acme Motors"
+                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Registration No. (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={regNumber}
+                    onChange={(e) => setRegNumber(e.target.value.toUpperCase())}
+                    placeholder="e.g. DL 01 AB 1234"
+                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono uppercase"
+                  />
+                </div>
               </div>
-              <div>
-                <span className="text-slate-500 block text-[10px]">Body Type</span>
-                <span className="font-bold text-white">{vehicleDetails.bodyType}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block text-[10px]">Fuel</span>
-                <span className="font-bold text-amber-400">{vehicleDetails.fuel}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block text-[10px]">Concoction Recipe</span>
-                <span className="font-bold text-emerald-400">{valuationResult.recipeName}</span>
+
+              {/* Optional RTO Deregistration Fee Toggle */}
+              <div className="pt-2.5 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label className="flex items-center space-x-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeDeregistrationFee}
+                    onChange={(e) => setIncludeDeregistrationFee(e.target.checked)}
+                    className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer"
+                  />
+                  <span className="text-xs font-semibold text-slate-800">
+                    Deduct RTO Deregistration & Dismantling Fee (₹{activeLossProfile.dismantlingFeeInr.toLocaleString('en-IN')})
+                  </span>
+                </label>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-medium border ${
+                  includeDeregistrationFee 
+                    ? 'bg-rose-50 text-rose-700 border-rose-200' 
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}>
+                  {includeDeregistrationFee ? `-₹${activeLossProfile.dismantlingFeeInr.toLocaleString('en-IN')} Applied` : 'Fee Excluded (₹0)'}
+                </span>
               </div>
             </div>
           </div>
@@ -811,60 +1215,63 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
               <div>
                 <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  Deterministic Valuation Output
+                  4-Wheel Valuation Summary
                 </span>
                 <h3 className="text-lg font-bold text-white mt-0.5">
-                  Total Recovery Value (TRV)
+                  {vehicleDetails.make} {vehicleDetails.model}
                 </h3>
+                <p className="text-xs text-slate-400">
+                  {vehicleDetails.variant} • {activeLossProfile.badge} ({valuationResult.vehicleAgeYears}y old)
+                </p>
               </div>
-              <span className="text-[10px] bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 px-2.5 py-1 rounded-full font-mono">
-                Clean Water
-              </span>
+
+              <div className="text-right">
+                <span className="text-[10px] text-slate-400 block uppercase">Net Acquisition</span>
+                <span className="text-xl font-black font-mono text-emerald-400">
+                  ₹{valuationResult.netSalvageValue.toLocaleString('en-IN')}
+                </span>
+              </div>
             </div>
 
-            {/* Giant Valuation Number */}
-            <div className="bg-slate-800/60 rounded-xl p-5 border border-slate-700/60 text-center space-y-1">
-              <span className="text-xs text-slate-400 uppercase font-semibold tracking-wider">
-                Calculated Scrap & Salvage Value
-              </span>
-              <div className="text-3xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 font-mono tracking-tight">
-                ₹{valuationResult.totalValuation.toLocaleString('en-IN')}
-              </div>
-              <p className="text-[11px] text-slate-400 pt-1">
-                Ref Rates: Ferrous HMS ₹{valuationResult.ferrousRate}/kg • Aluminium ₹{valuationResult.aluRate}/kg
-              </p>
-            </div>
-
-            {/* Financial Line Item Breakdown */}
+            {/* 4-Wheel Itemized Output Blocks */}
             <div className="space-y-3 text-xs">
-              <h4 className="font-bold text-slate-300 text-xs uppercase tracking-wider">
-                Material Concoction Breakdown
-              </h4>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between bg-slate-800/40 p-2.5 rounded-lg border border-slate-800">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-                    <span className="text-slate-300 font-medium">Ferrous Steel Recovery ({valuationResult.steelWeight} kg)</span>
-                  </div>
-                  <span className="font-bold text-white font-mono">₹{valuationResult.ferrousVal.toLocaleString('en-IN')}</span>
+              {/* Reusable Assemblies Yield */}
+              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                <div>
+                  <span className="font-semibold text-slate-200 block">1. Reusable Parts Resale Yield</span>
+                  <span className="text-[11px] text-slate-400">
+                    Surviving assemblies ({activeLossProfile.partsYieldPct}% yield × {valuationResult.ageRetentionPct}% age retention)
+                  </span>
                 </div>
+                <span className="font-bold text-blue-300 font-mono text-sm">
+                  + ₹{valuationResult.reusablePartsValue.toLocaleString('en-IN')}
+                </span>
+              </div>
 
-                <div className="flex items-center justify-between bg-slate-800/40 p-2.5 rounded-lg border border-slate-800">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                    <span className="text-slate-300 font-medium">Non-Ferrous (Alu & Copper)</span>
-                  </div>
-                  <span className="font-bold text-amber-300 font-mono">₹{valuationResult.nonFerrousVal.toLocaleString('en-IN')}</span>
+              {/* Raw Metal Melt Scrap Yield */}
+              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                <div>
+                  <span className="font-semibold text-slate-200 block">2. Raw Scrap Metal Melt Yield</span>
+                  <span className="text-[11px] text-slate-400">Ferrous, Alloys & Catalyst ({valuationResult.totalWeight}kg)</span>
                 </div>
+                <span className="font-bold text-emerald-300 font-mono text-sm">
+                  + ₹{valuationResult.rawScrapMeltValue.toLocaleString('en-IN')}
+                </span>
+              </div>
 
-                <div className="flex items-center justify-between bg-slate-800/40 p-2.5 rounded-lg border border-slate-800">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                    <span className="text-slate-300 font-medium">PGM Catalyst / EV Battery Pack</span>
-                  </div>
-                  <span className="font-bold text-emerald-300 font-mono">₹{valuationResult.pgmVal.toLocaleString('en-IN')}</span>
+              {/* Deductions */}
+              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                <div>
+                  <span className="font-semibold text-slate-200 block">
+                    3. Dismantling & RTO Fees {includeDeregistrationFee ? '' : '(Waived / Optional)'}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {includeDeregistrationFee ? 'Yard labor, transport & deregistration' : 'Deregistration fee excluded by user choice'}
+                  </span>
                 </div>
+                <span className={`font-bold font-mono text-sm ${includeDeregistrationFee ? 'text-rose-400' : 'text-slate-400'}`}>
+                  {includeDeregistrationFee ? `- ₹${valuationResult.deductionsInr.toLocaleString('en-IN')}` : '₹0'}
+                </span>
               </div>
             </div>
 
@@ -875,13 +1282,13 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                 className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-blue-600/30 transition border border-blue-400/30 text-xs sm:text-sm"
               >
                 <Award className="w-4 h-4 text-blue-200" />
-                <span>Generate Official Valuation Certificate</span>
+                <span>Issue Official Valuation Certificate</span>
               </button>
 
               <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
                 <span className="flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-                  Locked ADWITIX Formula
+                  Validated MoRTH / RVSF Standard
                 </span>
                 <span className="font-mono text-slate-500">{valuationResult.certRef}</span>
               </div>
@@ -899,7 +1306,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
             <div className="bg-slate-900 text-white p-3 sm:p-4 flex items-center justify-between shrink-0 print:hidden border-b border-slate-800">
               <div className="flex items-center space-x-2 min-w-0">
                 <Award className="w-5 h-5 text-amber-400 shrink-0" />
-                <span className="font-bold text-xs sm:text-sm truncate">ADWITIX Valuation Certificate</span>
+                <span className="font-bold text-xs sm:text-sm truncate">ADWITIX Official Valuation Certificate</span>
               </div>
               <div className="flex items-center space-x-1.5 sm:space-x-2">
                 <button
@@ -965,7 +1372,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                         ADWITIX AUTOMOTIVE INTELLIGENCE
                       </h1>
                       <p className="text-[10px] sm:text-xs text-slate-600 font-semibold uppercase tracking-wider">
-                        Vehicle Recovery & Salvage Valuation Certificate
+                        Official Vehicle Salvage & Valuation Certificate
                       </p>
                     </div>
                   </div>
@@ -984,72 +1391,87 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 relative z-10 text-xs">
                   <div className="space-y-1.5">
                     <h4 className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider">
-                      Vehicle Specifications
+                      Vehicle & Loss Details
                     </h4>
                     <div className="space-y-1 text-slate-800">
                       <p><span className="text-slate-500">Make & Model:</span> <strong className="text-slate-900">{vehicleDetails.make} {vehicleDetails.model}</strong></p>
                       <p><span className="text-slate-500">Trim Variant:</span> {vehicleDetails.variant}</p>
+                      <p><span className="text-slate-500">Ex-Showroom Cost New:</span> <strong className="text-slate-900">₹{valuationResult.exShowroomPriceInr.toLocaleString('en-IN')}</strong></p>
                       <p><span className="text-slate-500">Fuel & Body:</span> {vehicleDetails.fuel} • {vehicleDetails.bodyType}</p>
                       <p><span className="text-slate-500">Kerb Weight:</span> <strong className="font-mono">{vehicleDetails.weightKg} kg</strong></p>
+                      <p><span className="text-slate-500">Loss Reason:</span> <strong className="text-blue-700">{activeLossProfile.badge}</strong></p>
                     </div>
                   </div>
 
                   <div className="space-y-1.5 sm:border-l border-slate-200 sm:pl-5 pt-3 sm:pt-0 border-t sm:border-t-0">
                     <h4 className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider">
-                      Certificate Details
+                      Certificate Applicant & Age Spec
                     </h4>
                     <div className="space-y-1 text-slate-800">
                       <p><span className="text-slate-500">Applicant:</span> <strong className="text-slate-900">{applicantName || 'Public Valued Inquiry'}</strong></p>
                       <p><span className="text-slate-500">Registration No:</span> <span className="font-mono uppercase font-bold text-slate-900">{regNumber || 'N/A (General Valuation)'}</span></p>
-                      <p><span className="text-slate-500">Condition Factor:</span> {(vehicleCondition * 100)}% Intact</p>
-                      <p><span className="text-slate-500">Formula Status:</span> <span className="text-emerald-700 font-semibold">Clean Water (Locked)</span></p>
+                      <p><span className="text-slate-500">Vehicle Age:</span> <strong className="text-slate-900">{valuationResult.vehicleAgeYears} Yrs ({valuationResult.selectedRegYear})</strong></p>
+                      <p><span className="text-slate-500">Part Retention:</span> <strong className="text-indigo-700">{valuationResult.ageRetentionPct}%</strong> <span className="text-[10px] text-slate-500">({valuationResult.ageDepreciationPct}% Depreciated)</span></p>
+                      <p><span className="text-slate-500">Formula Status:</span> <span className="text-emerald-700 font-semibold">4-Wheel Verified (MoRTH Standard)</span></p>
                     </div>
                   </div>
                 </div>
 
-                {/* Financial Valuation Table (Horizontal Scroll on Mobile) */}
+                {/* Financial Valuation Table */}
                 <div className="space-y-2.5 relative z-10">
                   <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                    Itemized Recovery Valuation Breakdown
+                    4-Wheel Valuation Breakdown
                   </h3>
 
                   <div className="overflow-x-auto border border-slate-300 rounded-lg">
                     <table className="w-full text-xs min-w-[480px]">
                       <thead>
                         <tr className="bg-slate-900 text-white text-left">
-                          <th className="p-2.5 font-semibold">Material Component</th>
-                          <th className="p-2.5 font-semibold">Effective Mass</th>
-                          <th className="p-2.5 font-semibold">Applied Rate Feed</th>
-                          <th className="p-2.5 font-semibold text-right">Total Value (INR ₹)</th>
+                          <th className="p-2.5 font-semibold">Valuation Component</th>
+                          <th className="p-2.5 font-semibold">Description / Mass</th>
+                          <th className="p-2.5 font-semibold text-right">Value (INR ₹)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white">
                         <tr>
-                          <td className="p-2.5 font-medium text-slate-900">Ferrous HMS Steel Scrap</td>
-                          <td className="p-2.5 font-mono">{valuationResult.steelWeight} kg</td>
-                          <td className="p-2.5 text-slate-600">₹{valuationResult.ferrousRate}/kg (Delhi Mandi)</td>
-                          <td className="p-2.5 font-bold font-mono text-right text-slate-900">₹{valuationResult.ferrousVal.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 font-medium text-slate-900">1. Reusable Parts Resale Yield</td>
+                          <td className="p-2.5 text-slate-600">
+                            Surviving Assemblies ({activeLossProfile.partsYieldPct}% Condition × {valuationResult.ageRetentionPct}% Age Retention)
+                          </td>
+                          <td className="p-2.5 font-bold font-mono text-right text-slate-900">₹{valuationResult.reusablePartsValue.toLocaleString('en-IN')}</td>
                         </tr>
                         <tr>
-                          <td className="p-2.5 font-medium text-slate-900">Non-Ferrous Alloys (Alu & Copper)</td>
-                          <td className="p-2.5 font-mono">{valuationResult.aluWeight + valuationResult.copperWeight} kg</td>
-                          <td className="p-2.5 text-slate-600">₹{valuationResult.aluRate}/kg (MCX Ingot)</td>
-                          <td className="p-2.5 font-bold font-mono text-right text-slate-900">₹{valuationResult.nonFerrousVal.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 font-medium text-slate-900">2. Ferrous Steel Scrap</td>
+                          <td className="p-2.5 text-slate-600">{valuationResult.steelWeight} kg @ ₹{valuationResult.ferrousRate}/kg</td>
+                          <td className="p-2.5 font-bold font-mono text-right text-slate-900">₹{valuationResult.ferrousScrapVal.toLocaleString('en-IN')}</td>
                         </tr>
                         <tr>
-                          <td className="p-2.5 font-medium text-slate-900">Catalytic Converter / Battery Pack</td>
-                          <td className="p-2.5 font-mono">1 Unit</td>
-                          <td className="p-2.5 text-slate-600">PGM Catalyst Benchmark Rate</td>
+                          <td className="p-2.5 font-medium text-slate-900">3. Non-Ferrous Alloys (Alu & Copper)</td>
+                          <td className="p-2.5 text-slate-600">{valuationResult.aluWeight + valuationResult.copperWeight} kg @ Spot MCX Rates</td>
+                          <td className="p-2.5 font-bold font-mono text-right text-slate-900">₹{valuationResult.nonFerrousScrapVal.toLocaleString('en-IN')}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-medium text-slate-900">4. Catalytic Converter / Battery Residual</td>
+                          <td className="p-2.5 text-slate-600">PGM / Battery Unit Content</td>
                           <td className="p-2.5 font-bold font-mono text-right text-slate-900">₹{valuationResult.pgmVal.toLocaleString('en-IN')}</td>
+                        </tr>
+                        <tr className={`bg-slate-50 ${includeDeregistrationFee ? 'text-rose-700' : 'text-slate-600'}`}>
+                          <td className="p-2.5 font-medium">5. Less Dismantling & RTO Fees</td>
+                          <td className="p-2.5">
+                            {includeDeregistrationFee ? 'Dismantling, Towing & RTO Deregistration' : 'RTO Deregistration & Yard Fee Waived / Excluded'}
+                          </td>
+                          <td className="p-2.5 font-bold font-mono text-right">
+                            {includeDeregistrationFee ? `- ₹${valuationResult.deductionsInr.toLocaleString('en-IN')}` : '₹0'}
+                          </td>
                         </tr>
                       </tbody>
                       <tfoot>
                         <tr className="bg-slate-100 border-t-2 border-slate-300">
-                          <td colSpan={3} className="p-2.5 text-xs font-extrabold text-slate-900 uppercase">
-                            TOTAL ESTIMATED RECOVERY VALUE (TRV)
+                          <td colSpan={2} className="p-2.5 text-xs font-extrabold text-slate-900 uppercase">
+                            NET FAIR SALVAGE / ACQUISITION VALUE
                           </td>
                           <td className="p-2.5 text-base sm:text-lg font-black font-mono text-right text-emerald-700">
-                            ₹{valuationResult.totalValuation.toLocaleString('en-IN')}
+                            ₹{valuationResult.netSalvageValue.toLocaleString('en-IN')}
                           </td>
                         </tr>
                       </tfoot>
@@ -1057,7 +1479,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                   </div>
                 </div>
 
-                {/* Verification & Sign-off Footer (Flexible Grid - No Overlapping) */}
+                {/* Verification & Sign-off Footer */}
                 <div className="pt-4 border-t border-slate-300 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
                   <div className="flex items-center space-x-3 w-full sm:w-auto">
                     <div className="w-12 h-12 bg-slate-900 text-white p-1.5 rounded-lg flex items-center justify-center shrink-0 shadow">
@@ -1065,7 +1487,7 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
                     </div>
                     <div className="text-[10px] text-slate-500 space-y-0.5">
                       <p className="font-extrabold text-slate-800">DETERMINISTIC STAMP</p>
-                      <p>Verified via ADWITIX Locked Concoction Engine.</p>
+                      <p>Verified via ADWITIX 3-Wheel Valuation Engine.</p>
                       <p className="font-mono text-slate-400">HASH: 0x9E7A...ADWITIX2026</p>
                     </div>
                   </div>
@@ -1087,4 +1509,3 @@ export const PublicValuationQuery: React.FC<PublicValuationQueryProps> = ({ reco
     </div>
   );
 };
-

@@ -20,7 +20,18 @@ export const RelationalSchema: React.FC<RelationalSchemaProps> = ({
   const [selectedMfgId, setSelectedMfgId] = useState<string>(manufacturers[0]?.Manufacturer_ID || 'MFG001');
 
   const activeMfg = manufacturers.find(m => m.Manufacturer_ID === selectedMfgId) || manufacturers[0];
-  const mfgModels = models.filter(m => m.Manufacturer_ID === selectedMfgId);
+  const norm = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  
+  const mfgModels = models.filter(m => {
+    if (m.Manufacturer_ID === selectedMfgId) return true;
+    if (activeMfg && activeMfg.Manufacturer_Name) {
+      const mfgById = manufacturers.find(x => x.Manufacturer_ID === m.Manufacturer_ID);
+      if (mfgById && norm(mfgById.Manufacturer_Name) === norm(activeMfg.Manufacturer_Name)) {
+        return true;
+      }
+    }
+    return false;
+  });
 
   const [selectedModelId, setSelectedModelId] = useState<string>(mfgModels[0]?.Model_ID || 'MOD001');
 

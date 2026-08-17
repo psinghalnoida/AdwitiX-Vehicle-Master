@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useMarket } from '../context/MarketContext';
+import { normalizeBrandName } from '../utils/brandNormalizer';
+import { formatPriceLakhsOrCrores } from '../utils/priceNormalizer';
 import {
   Manufacturer,
   VehicleModel,
@@ -93,28 +95,42 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
 
       // Global Search
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
+        const q = searchQuery.toLowerCase().trim();
+        const matchesToken = (val: string | undefined | null): boolean => {
+          if (!val || !q) return false;
+          const f = val.toLowerCase().trim();
+          if (f === q || f.startsWith(q)) return true;
+          if (q.includes(' ') && f.includes(q)) return true;
+          const words = f.split(/[^a-z0-9]+/);
+          return words.some(w => w.startsWith(q));
+        };
+
         const matchesQuery =
-          r.Manufacturer.toLowerCase().includes(q) ||
-          r.Model.toLowerCase().includes(q) ||
-          r.Variant.toLowerCase().includes(q) ||
-          (r.Category && r.Category.toLowerCase().includes(q)) ||
-          r.Fuel_Type.toLowerCase().includes(q) ||
-          r.Body_Type.toLowerCase().includes(q) ||
-          r.Transmission.toLowerCase().includes(q) ||
-          r.Drive_Type.toLowerCase().includes(q) ||
-          (r.Source_Confidence && r.Source_Confidence.toLowerCase().includes(q)) ||
-          r.Source.toLowerCase().includes(q);
+          matchesToken(r.Manufacturer) ||
+          matchesToken(r.Model) ||
+          matchesToken(r.Variant) ||
+          matchesToken(r.Category) ||
+          matchesToken(r.Fuel_Type) ||
+          matchesToken(r.Body_Type) ||
+          matchesToken(r.Transmission) ||
+          matchesToken(r.Drive_Type) ||
+          matchesToken(r.Source_Confidence) ||
+          matchesToken(r.Source);
         if (!matchesQuery) return false;
       }
 
       if (selectedCategory !== 'All' && r.Category !== selectedCategory) return false;
-      if (selectedMfg !== 'All' && r.Manufacturer !== selectedMfg) return false;
+      if (selectedMfg !== 'All' && normalizeBrandName(r.Manufacturer) !== normalizeBrandName(selectedMfg)) return false;
       if (selectedBody !== 'All' && r.Body_Type !== selectedBody) return false;
       if (selectedFuel !== 'All' && r.Fuel_Type !== selectedFuel) return false;
       if (selectedTrans !== 'All' && r.Transmission !== selectedTrans) return false;
       if (selectedDrive !== 'All' && r.Drive_Type !== selectedDrive) return false;
-      if (selectedStatus !== 'All' && r.Status !== selectedStatus) return false;
+      if (selectedStatus !== 'All') {
+        const sLower = (r.Status || '').toLowerCase();
+        if (selectedStatus === 'Current' && !sLower.includes('current') && !sLower.includes('active')) return false;
+        if (selectedStatus === 'Obsolete' && !sLower.includes('obsolete') && !sLower.includes('discontinued') && !sLower.includes('legacy')) return false;
+        if (selectedStatus !== 'Current' && selectedStatus !== 'Obsolete' && r.Status !== selectedStatus) return false;
+      }
       if (selectedConfidence !== 'All') {
         const conf = r.Source_Confidence || 'OEM_OFFICIAL';
         if (selectedConfidence === 'OEM_OFFICIAL' && conf !== 'OEM_OFFICIAL') return false;
@@ -130,6 +146,16 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
       return 0;
     });
   }, [flatRecords, searchQuery, selectedCategory, selectedMfg, selectedBody, selectedFuel, selectedTrans, selectedDrive, selectedStatus, selectedConfidence, sortField, sortDir, isStrictMarketFilter, activeMarket, isRecordInActiveMarket]);
+
+  const uniqueManufacturers = useMemo(() => {
+    const set = new Set<string>();
+    flatRecords.forEach(r => {
+      if (r.Manufacturer) {
+        set.add(normalizeBrandName(r.Manufacturer));
+      }
+    });
+    return Array.from(set).filter(Boolean).sort();
+  }, [flatRecords]);
 
   const resetFilters = () => {
     setSelectedCategory('All');
@@ -369,14 +395,12 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
                 onChange={(e) => setSelectedMfg(e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
-                <option value="All">All OEMs ({manufacturers.length})</option>
-                {manufacturers
-                  .filter(m => selectedCategory === 'All' || m.Category === selectedCategory)
-                  .map(m => (
-                    <option key={m.Manufacturer_ID} value={m.Manufacturer_Name}>
-                      {m.Manufacturer_Name}
-                    </option>
-                  ))}
+                <option value="All">All OEMs ({uniqueManufacturers.length})</option>
+                {uniqueManufacturers.map(mfg => (
+                  <option key={mfg} value={mfg}>
+                    {mfg}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -476,17 +500,17 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
               </select>
             </div>
 
-            {/* Status Filter */}
+            {/* Status & Lifecycle Filter */}
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Audit Status</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Lifecycle / Status</label>
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
-                <option value="All">All Records</option>
-                <option value="Current">Current (Verified)</option>
-                <option value="Verification Pending">Verification Pending</option>
+                <option value="All">All Lifecycles</option>
+                <option value="Current">🟢 Active Production Models</option>
+                <option value="Obsolete">🔴 Obsolete / Discontinued (Frozen)</option>
               </select>
             </div>
 
@@ -534,6 +558,9 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
                   </th>
                   <th onClick={() => handleSort('Fuel_Type')} className="py-3 px-3 cursor-pointer hover:text-white transition">
                     Fuel
+                  </th>
+                  <th onClick={() => handleSort('Ex_Showroom_Price_INR')} className="py-3 px-3 cursor-pointer hover:text-white transition text-right">
+                    Ex-Showroom Price {sortField === 'Ex_Showroom_Price_INR' && (sortDir === 'asc' ? '↑' : '↓')}
                   </th>
                   <th className="py-3 px-3">Engine CC</th>
                   <th className="py-3 px-3">Battery kWh</th>
@@ -595,6 +622,11 @@ export const MasterTableViewer: React.FC<MasterTableViewerProps> = ({
                             'bg-slate-800 text-slate-200'
                           }`}>
                             {rec.Fuel_Type}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <span className="font-mono font-bold text-amber-300 bg-amber-950/50 border border-amber-800/40 px-2 py-0.5 rounded text-[11px]">
+                            {formatPriceLakhsOrCrores(rec.Ex_Showroom_Price_INR)}
                           </span>
                         </td>
                         <td className="py-3 px-3 font-mono text-slate-300">{rec.Engine_CC}</td>

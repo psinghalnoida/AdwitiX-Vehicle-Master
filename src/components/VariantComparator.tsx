@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FlatVehicleRecord, Specification } from '../types';
+import { formatPriceLakhsOrCrores } from '../utils/priceNormalizer';
 import { Scale, Check, X, AlertCircle, ExternalLink, Zap, Fuel, Car, ShieldCheck, Sparkles } from 'lucide-react';
 
 interface VariantComparatorProps {
@@ -102,6 +103,16 @@ export const VariantComparator: React.FC<VariantComparatorProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-slate-200">
               
+              {/* Row 0: Ex-Showroom Price */}
+              <tr className="bg-slate-950/40">
+                <td className="py-3 px-4 font-bold text-amber-300">Ex-Showroom Price (INR)</td>
+                {displayRecords.map((r, i) => (
+                  <td key={i} className="py-3 px-4 border-l border-slate-800/80 font-mono font-extrabold text-amber-400 text-sm">
+                    {formatPriceLakhsOrCrores(r.Ex_Showroom_Price_INR)}
+                  </td>
+                ))}
+              </tr>
+
               {/* Row 1: Body Style */}
               <tr>
                 <td className="py-3 px-4 font-semibold text-slate-400">Body Style</td>

@@ -1,4 +1,5 @@
 import { CanonicalVehicleIdentity, FlatVehicleRecord } from '../types';
+import { normalizeBrandName } from '../utils/brandNormalizer';
 
 export function sanitizeCanonicalToken(str: string): string {
   return (str || '')
@@ -36,7 +37,7 @@ export function generateFingerprintHash(
 }
 
 export function buildCanonicalFromFlatRecord(rec: FlatVehicleRecord): CanonicalVehicleIdentity {
-  const oem = rec.Manufacturer;
+  const oem = normalizeBrandName(rec.Manufacturer);
   const model = rec.Model;
   const variant = rec.Variant;
   const fuel = rec.Fuel_Type;

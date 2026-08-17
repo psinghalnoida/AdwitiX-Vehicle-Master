@@ -32,6 +32,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
   const [seating, setSeating] = useState<number>(5);
   const [powerPS, setPowerPS] = useState<string>('110');
   const [torqueNm, setTorqueNm] = useState<string>('170');
+  const [exShowroomPrice, setExShowroomPrice] = useState<string>('850000');
   const [status, setStatus] = useState<LaunchStatus>('Current');
   const [officialURL, setOfficialURL] = useState<string>('https://www.marutisuzuki.com');
   const [source, setSource] = useState<string>('Official Brochure');
@@ -75,6 +76,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
       Source_Confidence: sourceConfidence,
       Power_PS: powerPS,
       Torque_Nm: torqueNm,
+      Ex_Showroom_Price_INR: exShowroomPrice ? parseInt(exShowroomPrice.replace(/[^0-9]/g, ''), 10) || 850000 : 850000,
       Variant_ID: uniqueId,
       // 9 Technical & Salvage Attributes
       Engine_Type: engineType.trim(),
@@ -235,6 +237,44 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
                 <option value="DCT">DCT / DCA</option>
                 <option value="e-CVT">e-CVT</option>
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Ex-Showroom Price */}
+            <div>
+              <label className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block mb-1">Ex-Showroom Price (₹ INR)</label>
+              <input
+                type="text"
+                value={exShowroomPrice}
+                onChange={(e) => setExShowroomPrice(e.target.value)}
+                placeholder="e.g. 850000 or ₹8.50 Lakh"
+                className="w-full bg-slate-800 border border-amber-500/40 text-amber-300 font-mono font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              />
+            </div>
+
+            {/* Power PS */}
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Max Power (PS)</label>
+              <input
+                type="text"
+                value={powerPS}
+                onChange={(e) => setPowerPS(e.target.value)}
+                placeholder="e.g. 110"
+                className="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+            </div>
+
+            {/* Torque Nm */}
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Max Torque (Nm)</label>
+              <input
+                type="text"
+                value={torqueNm}
+                onChange={(e) => setTorqueNm(e.target.value)}
+                placeholder="e.g. 170"
+                className="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
             </div>
           </div>
 
